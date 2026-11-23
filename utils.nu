@@ -871,12 +871,38 @@ def ensure-deployment-worktree []: nothing -> nothing {
     }
 }
 
+def flake-check [no_eval_cache: bool] {
+    let nix_args = if $no_eval_cache {
+        [--no-eval-cache --accept-flake-config]
+    } else {
+        [--accept-flake-config]
+    }
+    ^nix ...$nix_args flake check --all-systems --no-build --show-trace | complete
+}
+
 def run-deployment-preflight []: nothing -> nothing {
     print "[INFO] running flake checks before deployment"
-    ^nix --accept-flake-config flake check --all-systems --no-build --show-trace
-    if $env.LAST_EXIT_CODE != 0 {
+    let first = (flake-check false)
+    print --no-newline $first.stdout
+    print -e --no-newline $first.stderr
+    # Weekly GC deletes store objects that only the eval cache still names.
+    # Nix then reports the cached path as invalid and will not rebuild it.
+    let missing_store_path = (
+        ($first.exit_code != 0)
+        and (($first.stderr | str contains "is not valid") or ($first.stdout | str contains "is not valid"))
+    )
+    let check = if $missing_store_path {
+        print -e "[WARN] flake check referenced a missing store path; retrying without the eval cache"
+        let second = (flake-check true)
+        print --no-newline $second.stdout
+        print -e --no-newline $second.stderr
+        $second
+    } else {
+        $first
+    }
+    if $check.exit_code != 0 {
         print -e "[FAIL] flake checks failed; deployment stopped"
-        exit $env.LAST_EXIT_CODE
+        exit $check.exit_code
     }
 
     let executable_checks = [

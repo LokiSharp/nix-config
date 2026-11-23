@@ -1,4 +1,5 @@
 { config
+, lib
 , mylib
 , pkgs
 , ...
@@ -33,6 +34,12 @@
         # Configuration and certificates
         ${config.sops.templates."sing-box.json".path} r,
         /run/secrets.d/*/rendered/sing-box.json r,
+        ${lib.optionalString (config.sops.secrets ? PROXY_HY2_CERT) ''
+          ${config.sops.secrets.PROXY_HY2_CERT.path} r,
+          ${config.sops.secrets.PROXY_HY2_KEY.path} r,
+          /run/secrets.d/*/PROXY_HY2_CERT r,
+          /run/secrets.d/*/PROXY_HY2_KEY r,
+        ''}
         /etc/resolv.conf r,
         /etc/nsswitch.conf r,
         /etc/ssl/certs/** r,

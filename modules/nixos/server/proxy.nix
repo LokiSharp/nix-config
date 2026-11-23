@@ -67,6 +67,30 @@ in
               };
             };
           }
+          {
+            type = "hysteria2";
+            tag = "hy2-in";
+            listen = "::";
+            listen_port = cfg.port;
+            users = [
+              {
+                name = "slk";
+                password = config.sops.placeholder.PROXY_HY2_PASSWORD;
+              }
+            ];
+            ignore_client_bandwidth = true;
+            obfs = {
+              type = "salamander";
+              password = config.sops.placeholder.PROXY_HY2_OBFS;
+            };
+            tls = {
+              enabled = true;
+              server_name = "hy2.slk.moe";
+              alpn = [ "h3" ];
+              certificate_path = config.sops.secrets.PROXY_HY2_CERT.path;
+              key_path = config.sops.secrets.PROXY_HY2_KEY.path;
+            };
+          }
         ];
         outbounds = [
           {

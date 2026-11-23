@@ -279,6 +279,26 @@ in
           sopsFile = "${mysecrets}/server/proxy.yaml";
           owner = "sing-box";
         };
+        PROXY_HY2_PASSWORD = {
+          sopsFile = "${mysecrets}/server/proxy-hy2.yaml";
+          owner = "sing-box";
+          restartUnits = [ "sing-box.service" ];
+        };
+        PROXY_HY2_OBFS = {
+          sopsFile = "${mysecrets}/server/proxy-hy2.yaml";
+          owner = "sing-box";
+          restartUnits = [ "sing-box.service" ];
+        };
+        PROXY_HY2_CERT = {
+          sopsFile = "${mysecrets}/server/proxy-hy2.yaml";
+          owner = "sing-box";
+          restartUnits = [ "sing-box.service" ];
+        };
+        PROXY_HY2_KEY = {
+          sopsFile = "${mysecrets}/server/proxy-hy2.yaml";
+          owner = "sing-box";
+          restartUnits = [ "sing-box.service" ];
+        };
       };
     })
   ]);

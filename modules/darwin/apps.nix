@@ -24,12 +24,13 @@ let
   # Homebrew Mirror
   # NOTE: is only useful when you run `brew install` manually! (not via nix-darwin)
   homebrew_mirror_env = {
-    # tuna mirror
-    HOMEBREW_API_DOMAIN = "https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api";
-    HOMEBREW_BOTTLE_DOMAIN = "https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles";
-    HOMEBREW_BREW_GIT_REMOTE = "https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git";
-    HOMEBREW_CORE_GIT_REMOTE = "https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/homebrew-core.git";
-    HOMEBREW_PIP_INDEX_URL = "https://pypi.tuna.tsinghua.edu.cn/simple";
+    # CERNET joint mirror (https://mirrors.cernet.edu.cn).
+    # Cnames differ from TUNA: brew.git / homebrew-core.git, and PyPI is /pypi/web/simple.
+    HOMEBREW_API_DOMAIN = "https://mirrors.cernet.edu.cn/homebrew-bottles/api";
+    HOMEBREW_BOTTLE_DOMAIN = "https://mirrors.cernet.edu.cn/homebrew-bottles";
+    HOMEBREW_BREW_GIT_REMOTE = "https://mirrors.cernet.edu.cn/brew.git";
+    HOMEBREW_CORE_GIT_REMOTE = "https://mirrors.cernet.edu.cn/homebrew-core.git";
+    HOMEBREW_PIP_INDEX_URL = "https://mirrors.cernet.edu.cn/pypi/web/simple";
   };
 
   local_proxy_env = {
@@ -132,8 +133,6 @@ in
 
       # misc that nix do not have cache for.
       "git-trim"
-      "terraform"
-      "terraformer"
 
       "rustup"
     ];

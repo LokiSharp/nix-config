@@ -12,11 +12,12 @@ let
     ];
     text = ''
       running_kernel="$(uname -r)"
+      # 26.11 links the version directory instead of creating a real directory.
       expected_kernel="$(
         find /run/current-system/kernel-modules/lib/modules \
           -mindepth 1 \
           -maxdepth 1 \
-          -type d \
+          \( -type d -o -type l \) \
           -printf '%f\n'
       )"
 

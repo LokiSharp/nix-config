@@ -496,7 +496,6 @@
         "nixpkgs-stable": "nixpkgs-stable",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "sops-nix": "sops-nix",
-        "vibe-trading": "vibe-trading",
         "vscode-server": "vscode-server"
       }
     },
@@ -557,22 +556,6 @@
       "original": {
         "owner": "pyproject-nix",
         "repo": "uv2nix",
-        "type": "github"
-      }
-    },
-    "vibe-trading": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1793157833,
-        "narHash": "sha256-iJuuBX0Vhm4t2ghyDkyuHqbU3L9gJgILLek3hFvVRYI=",
-        "owner": "HKUDS",
-        "repo": "Vibe-Trading",
-        "rev": "bff6e7625fd479d78db81aa5fbf4f317f6bef416",
-        "type": "github"
-      },
-      "original": {
-        "owner": "HKUDS",
-        "repo": "Vibe-Trading",
         "type": "github"
       }
     },

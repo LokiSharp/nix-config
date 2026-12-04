@@ -4,6 +4,8 @@ _:
   vhostPreservesHost = true;
   vhostForwardsProto = true;
   vhostFlushesSse = true;
+  httpVhostProxiesLocal = true;
+  httpVhostHasNoTls = true;
   portNotGloballyOpened = true;
   portsPublishedOnLoopback = true;
   postgresNotPublished = true;

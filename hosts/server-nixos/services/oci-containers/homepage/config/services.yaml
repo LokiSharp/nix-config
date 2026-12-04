@@ -35,11 +35,6 @@
         href: "https://git.slk.moe/"
         description: Gitea - Git with a cup of tea
         siteMonitor: "https://git.slk.moe/"
-    - Vibe-Trading:
-        icon: mdi-chart-areaspline
-        href: "https://vibe-trading.slk.moe/"
-        description: Personal trading research agent
-        siteMonitor: "https://vibe-trading.slk.moe/live"
     - Sub2API:
         icon: mdi-api
         href: "https://sub2api.slk.moe/"

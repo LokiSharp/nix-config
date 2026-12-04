@@ -12,7 +12,7 @@ let
   # Official library images go through DaoCloud because Docker Hub is
   # unreliable over this host's IPv6 route. weishaw/sub2api is not on that
   # allowlist, so the app image is pulled from GHCR instead.
-  appImage = "ghcr.io/wei-shaw/sub2api:0.1.185";
+  appImage = "ghcr.io/wei-shaw/sub2api:0.2.26";
   postgresImage = "m.daocloud.io/docker.io/library/postgres:18-alpine";
   redisImage = "m.daocloud.io/docker.io/library/redis:8-alpine";
 
@@ -215,7 +215,9 @@ in
         "--health-interval=30s"
         "--health-timeout=10s"
         "--health-retries=3"
-        "--health-start-period=30s"
+        # 0.1 -> 0.2 runs many migrations. Match upstream compose so Podman
+        # does not restart the container while they are still applying.
+        "--health-start-period=120s"
       ];
       podman.sdnotify = "healthy";
     };
@@ -225,7 +227,9 @@ in
     tmpfiles.rules = [
       "d ${stateDir} 0750 root root -"
       "d ${stateDir}/data 0750 1000 1000 -"
-      "d ${stateDir}/postgres 0700 root root -"
+      # postgres:18-alpine runs as uid 70. tmpfiles must not reset this
+      # directory to root, or the running server cannot open PGDATA.
+      "d ${stateDir}/postgres 0700 70 70 -"
       "d ${stateDir}/redis 0750 root root -"
       "f ${envFile} 0640 root root -"
     ];

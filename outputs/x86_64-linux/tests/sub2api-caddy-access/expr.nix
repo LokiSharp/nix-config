@@ -15,6 +15,7 @@ let
   appVolumes = lib.concatStringsSep " " app.volumes;
   appPorts = lib.concatStringsSep " " app.ports;
   vhost = config.services.caddy.virtualHosts."sub2api.slk.moe".extraConfig;
+  httpVhost = config.services.caddy.virtualHosts."http://sub2api.slk.moe".extraConfig;
   prepare = config.systemd.services.sub2api-prepare;
 in
 {
@@ -22,6 +23,8 @@ in
   vhostPreservesHost = lib.hasInfix "header_up Host {http.request.host}" vhost;
   vhostForwardsProto = lib.hasInfix "header_up X-Forwarded-Proto {scheme}" vhost;
   vhostFlushesSse = lib.hasInfix "flush_interval -1" vhost;
+  httpVhostProxiesLocal = lib.hasInfix "reverse_proxy http://localhost:8080" httpVhost;
+  httpVhostHasNoTls = !(lib.hasInfix "tls " httpVhost);
   portNotGloballyOpened = !(builtins.elem 8080 allowedTCPPorts);
   portsPublishedOnLoopback = lib.hasInfix "127.0.0.1:8080:8080" appPorts;
   postgresNotPublished = postgres.ports == [ ];
@@ -46,7 +49,7 @@ in
   databaseIsInternal = (appEnv.DATABASE_HOST or "") == "sub2api-postgres";
   redisIsInternal = (appEnv.REDIS_HOST or "") == "sub2api-redis";
   imagePinnedNotLatest =
-    lib.hasInfix "wei-shaw/sub2api:0.1.185" app.image
+    lib.hasInfix "wei-shaw/sub2api:0.2.26" app.image
     && !(lib.hasSuffix ":latest" app.image);
   appImageFromGhcr = lib.hasPrefix "ghcr.io/wei-shaw/sub2api:" app.image;
   depsUseDaocloudMirror =

@@ -12,6 +12,24 @@ let
       curves x25519 secp384r1 secp521r1
     }
   '';
+  # An explicit http:// site stops Caddy from redirecting this host to HTTPS.
+  sub2apiProxy = ''
+    reverse_proxy http://localhost:8080 {
+      header_up Host {http.request.host}
+      header_up X-Real-IP {http.request.remote.host}
+      header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+      header_up X-Forwarded-Proto {scheme}
+      header_up X-Forwarded-Host {http.request.host}
+      header_up Upgrade {http.request.header.Upgrade}
+      header_up Connection {http.request.header.Connection}
+      flush_interval -1
+      transport http {
+          dial_timeout 30s
+          read_timeout 0
+          write_timeout 0
+      }
+    }
+  '';
 in
 {
   deployment.healthChecks.requiredUnits = [ "caddy" ];
@@ -171,47 +189,11 @@ in
 
       "sub2api.slk.moe".extraConfig = ''
         ${hostCommonConfig}
-        encode zstd gzip
-        reverse_proxy http://localhost:8080 {
-          header_up Host {http.request.host}
-          header_up X-Real-IP {http.request.remote.host}
-          header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
-          header_up X-Forwarded-Proto {scheme}
-          header_up X-Forwarded-Host {http.request.host}
-          header_up Upgrade {http.request.header.Upgrade}
-          header_up Connection {http.request.header.Connection}
-          flush_interval -1
-          transport http {
-              dial_timeout 30s
-              read_timeout 0
-              write_timeout 0
-          }
-        }
+        ${sub2apiProxy}
       '';
-
-      "vibe-trading.slk.moe".extraConfig = ''
-        ${hostCommonConfig}
+      "http://sub2api.slk.moe".extraConfig = ''
         encode zstd gzip
-        reverse_proxy http://localhost:8899 {
-          header_up Host {http.request.host}
-          header_up X-Real-IP {http.request.remote.host}
-          header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
-          header_up X-Forwarded-Proto {scheme}
-          header_up X-Forwarded-Host {http.request.host}
-          header_up X-Forwarded-Port {http.request.port}
-          # The app compares Origin's port to the container bind (8899), so a
-          # browser Origin of https://vibe-trading.slk.moe is treated as
-          # cross-site. Same-origin UI traffic does not need Origin for CORS.
-          header_up -Origin
-          header_up Upgrade {http.request.header.Upgrade}
-          header_up Connection {http.request.header.Connection}
-          flush_interval -1
-          transport http {
-              dial_timeout 30s
-              read_timeout 0
-              write_timeout 0
-          }
-        }
+        ${sub2apiProxy}
       '';
     };
   };

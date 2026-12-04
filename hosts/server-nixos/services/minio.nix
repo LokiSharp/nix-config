@@ -1,5 +1,5 @@
 { config
-, inputs
+, nixpkgs-minio
 , lib
 , pkgs
 , ...
@@ -14,7 +14,7 @@ let
 
   # nixpkgs 26.11 removed services.minio and the package. The 26.05 build
   # still matches the data already on disk. UID 280 is the old NixOS minio id.
-  minioPkgs = import inputs.nixpkgs-minio {
+  minioPkgs = import nixpkgs-minio {
     localSystem = pkgs.stdenv.hostPlatform.system;
     config = {
       allowUnfree = true;

@@ -1,6 +1,8 @@
 { config, ... }: {
   programs.nushell = {
     enable = true;
+    # home.stateVersion is below 26.11, so keep the previous session behavior.
+    loadSessionVariables = false;
 
     extraConfig = ''
       $env.PATH = ([

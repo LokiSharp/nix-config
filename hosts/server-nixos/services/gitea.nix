@@ -32,7 +32,7 @@
         PROTOCOL = "http";
         HTTP_PORT = 3301;
         HTTP_ADDR = "127.0.0.1";
-        DOMAIN = "git.slk.moe";
+        # Gitea removed server.DOMAIN. ROOT_URL is the public address.
         ROOT_URL = "https://git.slk.moe/";
       };
       # one of "Trace", "Debug", "Info", "Warn", "Error", "Critical"

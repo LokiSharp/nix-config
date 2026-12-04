@@ -1,5 +1,4 @@
 { config
-, lib
 , mylib
 , pkgs
 , ...
@@ -8,7 +7,7 @@
   config = mylib.apparmor.mkPolicy {
     inherit config;
     name = "minio";
-    enable = config.services.minio.enable;
+    enable = config.systemd.services.minio.enable or false;
     profile = ''
       ${mylib.apparmor.profileHeader}
 
@@ -34,16 +33,14 @@
         ${pkgs.minio}/bin/minio mr,
 
         # Configuration and secrets
-        ${config.services.minio.configDir}/ rwkl,
-        ${config.services.minio.configDir}/** rwkl,
+        /data/apps/minio/config/ rwkl,
+        /data/apps/minio/config/** rwkl,
         ${config.sops.templates."minio-root-credentials".path} r,
         ${mylib.apparmor.sopsSecret "minio-root-credentials"}
 
         # State and data
-        ${lib.concatMapStringsSep "\n" (dir: ''
-          ${dir}/ rwkl,
-          ${dir}/** rwkl,
-        '') config.services.minio.dataDir}
+        /data/apps/minio/data/ rwkl,
+        /data/apps/minio/data/** rwkl,
         /var/lib/minio/ rwkl,
         /var/lib/minio/** rwkl,
 

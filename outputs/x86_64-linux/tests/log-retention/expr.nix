@@ -5,27 +5,31 @@ lib.mapAttrs
     name: system:
     let
       inherit (system) config;
-      journaldConfig = config.services.journald.extraConfig;
+      journaldConfig = config.services.journald.settings.Journal;
       coredumpConfig = config.systemd.coredump.settings.Coredump;
+      journaldHas = expected:
+        lib.all
+          (key: journaldConfig.${key} or null == expected.${key})
+          (builtins.attrNames expected);
     in
     {
       journaldBounded =
         if name == "Lycheen-US-SLC" then
-          lib.all (setting: lib.hasInfix setting journaldConfig) [
-            "Storage=volatile"
-            "RuntimeMaxUse=64M"
-            "RuntimeMaxFileSize=16M"
-            "MaxRetentionSec=1day"
-          ]
+          journaldConfig == {
+            Storage = "volatile";
+            RuntimeMaxUse = "64M";
+            RuntimeMaxFileSize = "16M";
+            MaxRetentionSec = "1day";
+          }
         else
-          lib.all (setting: lib.hasInfix setting journaldConfig) [
-            "SystemMaxUse=256M"
-            "SystemKeepFree=1G"
-            "SystemMaxFileSize=32M"
-            "RuntimeMaxUse=64M"
-            "RuntimeMaxFileSize=16M"
-            "MaxRetentionSec=2week"
-          ];
+          journaldHas {
+            SystemMaxUse = "256M";
+            SystemKeepFree = "1G";
+            SystemMaxFileSize = "32M";
+            RuntimeMaxUse = "64M";
+            RuntimeMaxFileSize = "16M";
+            MaxRetentionSec = "2week";
+          };
       coredumpsBounded =
         coredumpConfig == {
           Storage = "external";

@@ -21,14 +21,14 @@
   modules.base.hardening.enable = lib.mkDefault true;
 
   # Limit journald log size
-  services.journald.extraConfig = ''
-    SystemMaxUse=256M
-    SystemKeepFree=1G
-    SystemMaxFileSize=32M
-    RuntimeMaxUse=64M
-    RuntimeMaxFileSize=16M
-    MaxRetentionSec=2week
-  '';
+  services.journald.settings.Journal = {
+    SystemMaxUse = "256M";
+    SystemKeepFree = "1G";
+    SystemMaxFileSize = "32M";
+    RuntimeMaxUse = "64M";
+    RuntimeMaxFileSize = "16M";
+    MaxRetentionSec = "2week";
+  };
 
   # Keep crash diagnostics without allowing large dumps to exhaust small roots.
   systemd.coredump.settings.Coredump = {

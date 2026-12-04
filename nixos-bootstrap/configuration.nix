@@ -1,6 +1,5 @@
 { config
 , pkgs
-, lib
 , ...
 }:
 {
@@ -18,20 +17,13 @@
       "net.ifnames=0"
     ];
 
-    # Initrd 配置，开启 ZSTD 压缩和基于 systemd 的第一阶段启动
+    # Initrd 配置。26.11 只保留 systemd 第一阶段，脚本式 initrd 已删除。
     initrd = {
       compressor = "zstd";
       compressorArgs = [
         "-19"
         "-T0"
       ];
-      systemd.enable = true;
-      postDeviceCommands = lib.mkIf (!config.boot.initrd.systemd.enable) ''
-        # Set the system time from the hardware clock to work around a
-        # bug in qemu-kvm > 1.5.2 (where the VM clock is initialised
-        # to the *boot time* of the host).
-        hwclock -s
-      '';
       availableKernelModules = [
         "virtio_net"
         "virtio_pci"

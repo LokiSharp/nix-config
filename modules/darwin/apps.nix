@@ -149,7 +149,8 @@ in
       # AI agents
       "claude-code"
       "codex"
-      "grok-build"
+      "grok-build" # terminal agent (`grok`)
+      "grok-build-app" # desktop GUI (Grok Build.app)
       "grok-bot"
 
       "obsidian" # note app

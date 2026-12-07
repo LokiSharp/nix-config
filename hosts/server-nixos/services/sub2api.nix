@@ -13,7 +13,7 @@ let
   # unreliable over this host's IPv6 route. weishaw/sub2api is not on that
   # allowlist, so the app image is pulled from GHCR instead.
   appImage = "ghcr.io/wei-shaw/sub2api:0.2.26";
-  postgresImage = "m.daocloud.io/docker.io/library/postgres:18-alpine";
+  postgresImage = "m.daocloud.io/docker.io/library/postgres:18.7-alpine";
   redisImage = "m.daocloud.io/docker.io/library/redis:8-alpine";
 
   gaiConf = pkgs.writeText "sub2api-gai.conf" ''

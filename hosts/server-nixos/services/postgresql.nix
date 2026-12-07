@@ -8,7 +8,7 @@ let
   inherit (myvars) username;
 
   user = "postgres"; # postgresql's default system user
-  package = pkgs.postgresql_16;
+  package = pkgs.postgresql_18;
   dataDir = "/data/apps/postgresql/${package.psqlSchema}";
 in
 {
@@ -25,7 +25,7 @@ in
   services.postgresql = {
     enable = true;
     inherit package dataDir;
-    # https://www.postgresql.org/docs/16/jit.html
+    # https://www.postgresql.org/docs/18/jit.html
     # JIT compilation is beneficial primarily for long-running CPU-bound queries.
     # Frequently these will be analytical queries. For short queries the added overhead
     # of performing JIT compilation will often be higher than the time it can save.
@@ -48,7 +48,7 @@ in
         # pg_repack
       ];
 
-    # https://www.postgresql.org/docs/16/runtime-config.html
+    # https://www.postgresql.org/docs/18/runtime-config.html
     settings = {
       port = 5432;
       # connections

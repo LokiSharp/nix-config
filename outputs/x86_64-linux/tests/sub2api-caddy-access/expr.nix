@@ -49,7 +49,7 @@ in
   databaseIsInternal = (appEnv.DATABASE_HOST or "") == "sub2api-postgres";
   redisIsInternal = (appEnv.REDIS_HOST or "") == "sub2api-redis";
   imagePinnedNotLatest =
-    lib.hasInfix "wei-shaw/sub2api:0.2.26" app.image
+    lib.hasInfix "wei-shaw/sub2api:0.2.27" app.image
     && !(lib.hasSuffix ":latest" app.image);
   appImageFromGhcr = lib.hasPrefix "ghcr.io/wei-shaw/sub2api:" app.image;
   depsUseDaocloudMirror =

@@ -12,9 +12,9 @@ let
   # Official library images go through DaoCloud because Docker Hub is
   # unreliable over this host's IPv6 route. weishaw/sub2api is not on that
   # allowlist, so the app image is pulled from GHCR instead.
-  appImage = "ghcr.io/wei-shaw/sub2api:0.2.26";
+  appImage = "ghcr.io/wei-shaw/sub2api:0.2.27";
   postgresImage = "m.daocloud.io/docker.io/library/postgres:18.7-alpine";
-  redisImage = "m.daocloud.io/docker.io/library/redis:8-alpine";
+  redisImage = "m.daocloud.io/docker.io/library/redis:8.12.1-alpine";
 
   gaiConf = pkgs.writeText "sub2api-gai.conf" ''
     precedence ::ffff:0:0/96  100

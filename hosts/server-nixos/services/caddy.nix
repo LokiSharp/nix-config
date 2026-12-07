@@ -94,56 +94,6 @@ in
         reverse_proxy http://localhost:9093
       '';
 
-      "hermes.slk.moe".extraConfig = ''
-        ${hostCommonConfig}
-        encode zstd gzip
-        reverse_proxy http://localhost:9119 {
-          # Dashboard rejects any Host other than the address it bound.
-          header_up Host 127.0.0.1:9119
-          header_up X-Real-IP {http.request.remote.host}
-          header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
-          header_up Upgrade {http.request.header.Upgrade}
-          header_up Connection {http.request.header.Connection}
-        }
-      '';
-      "hermes-vnc.slk.moe".extraConfig = ''
-        ${hostCommonConfig}
-        encode zstd gzip
-        import /data/apps/caddy/hermes-novnc-auth.caddy
-        reverse_proxy http://127.0.0.1:6080 {
-          header_up Host {http.request.host}
-          header_up X-Real-IP {http.request.remote.host}
-          header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
-          header_up X-Forwarded-Proto {scheme}
-          header_up Upgrade {http.request.header.Upgrade}
-          header_up Connection {http.request.header.Connection}
-        }
-      '';
-      "hermes-api.slk.moe".extraConfig = ''
-        ${hostCommonConfig}
-        encode zstd gzip
-        @missingAuth {
-          not header Authorization *
-          not method OPTIONS
-        }
-        handle @missingAuth {
-          respond 401
-        }
-        handle {
-          reverse_proxy http://localhost:8642 {
-            header_up Host {http.request.host}
-            header_up X-Real-IP {http.request.remote.host}
-            header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
-            header_up X-Forwarded-Proto {scheme}
-            transport http {
-                dial_timeout 300s
-                read_timeout 300s
-                write_timeout 300s
-            }
-          }
-        }
-      '';
-
       "sub2api.slk.moe".extraConfig = ''
         ${hostCommonConfig}
         ${sub2apiProxy}

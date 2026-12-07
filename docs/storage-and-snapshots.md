@@ -14,7 +14,7 @@
 | `Server-NixOS`、`OVH-CA-EAST-BHS` | `/data/apps` | `/data/apps-snapshots` | `apps` |
 
 应用状态默认放在 `/data/apps/<服务名>`。`Server-NixOS` 当前按此存放 Caddy、Gitea、Grafana、
-PostgreSQL、Homepage、VictoriaMetrics、Hermes、Sub2API。
+PostgreSQL、Homepage、VictoriaMetrics、Sub2API。
 `OVH-CA-EAST-BHS` 使用同样的 `/data/apps`、`/data/apps-snapshots`、`/data/fileshare`
 和 `/data/backups` 布局，但尚未部署应用。只有模块强制要求 `/var/lib`，或数据必须跟
 系统盘一起持久化时才例外。

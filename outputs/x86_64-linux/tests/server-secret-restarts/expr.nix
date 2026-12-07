@@ -4,8 +4,4 @@ let
 in
 {
   grafana = builtins.elem "grafana.service" templates."grafana-env".restartUnits;
-  hermesAgent = builtins.elem "hermes-agent.service" templates."hermes-env".restartUnits;
-  hermesDashboard = builtins.elem "hermes-dashboard.service" templates."hermes-env".restartUnits;
-  hermesNovncAuth = builtins.elem "hermes-novnc-caddy-auth.service" templates."hermes-env".restartUnits;
-  hermesNovncCaddy = builtins.elem "caddy.service" templates."hermes-env".restartUnits;
 }

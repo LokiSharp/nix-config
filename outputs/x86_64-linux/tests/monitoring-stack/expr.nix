@@ -25,18 +25,15 @@ in
   localAppExportersScrapedOnLoopback = lib.all (target: builtins.elem target scrapeTargets) [
     "127.0.0.1:8880"
     "127.0.0.1:9187"
-    "127.0.0.1:10000"
   ];
   localAppExportersNotScrapedOnLan =
-    !lib.any (target: lib.hasSuffix ":9187" target || lib.hasSuffix ":10000" target) (
+    !lib.any (target: lib.hasSuffix ":9187" target) (
       lib.filter (target: !(lib.hasPrefix "127.0.0.1:" target)) scrapeTargets
     );
   vmalertListensLocalhost =
     serverConfig.services.vmalert.instances."".settings."httpListenAddr" or "" == "127.0.0.1:8880";
   postgresExporterListensLocalhost =
     serverConfig.services.prometheus.exporters.postgres.listenAddress == "127.0.0.1";
-  sftpgoTelemetryListensLocalhost =
-    serverConfig.services.sftpgo.settings.telemetry.bind_address == "127.0.0.1";
   monitoringRulesEnabled = lib.any
     (
       rule: lib.hasSuffix "monitoring-stack.yml" (toString rule)

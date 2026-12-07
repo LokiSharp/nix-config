@@ -10,5 +10,4 @@ _:
   localAppExportersNotScrapedOnLan = true;
   vmalertListensLocalhost = true;
   postgresExporterListensLocalhost = true;
-  sftpgoTelemetryListensLocalhost = true;
 }

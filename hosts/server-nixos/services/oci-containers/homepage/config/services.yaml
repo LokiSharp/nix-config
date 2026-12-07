@@ -20,16 +20,6 @@
         siteMonitor: https://prometheus.slk.moe
 
 - Homelab Applications:
-    - SFTPGO:
-        icon: sftpgo.png
-        href: "https://sftpgo.slk.moe/web/admin/folders"
-        description: WebDAV & SFTP server
-        siteMonitor: https://sftpgo.slk.moe/
-    - MinIO:
-        icon: minio.png
-        href: "https://minio-ui.slk.moe/"
-        description: S3 compatible object storage
-        siteMonitor: "https://minio-ui.slk.moe/"
     - Gitea:
         icon: gitea.png
         href: "https://git.slk.moe/"

@@ -61,7 +61,7 @@ AppArmor stage 2 通过 `modules.base.hardening.stage-2` 启用。
 ```bash
 aa-status
 
-for unit in bind bird zerotierone tailscaled sing-box caddy gitea sftpgo grafana alertmanager victoriametrics vmalert minio postgresql; do
+for unit in bind bird zerotierone tailscaled sing-box caddy gitea grafana alertmanager victoriametrics vmalert postgresql; do
   pid=$(systemctl show "$unit.service" -p MainPID --value 2>/dev/null)
   if test "${pid:-0}" -gt 0; then
     printf '%-20s PID=%-8s ' "$unit" "$pid"

@@ -201,30 +201,6 @@ readlink -f /nix/var/nix/profiles/system
 revision 不同不一定表示故障：分批部署期间属于正常状态，因此规则保留 6 小时窗口。如果窗口后
 仍不一致，应通过 `just deploy-health <HostName>` 检查遗漏或失败的节点；不要手工修改指标文件。
 
-## Token Tracker 无法读取 Hermes 状态
-
-对应告警：`HostTokenTrackerHermesUnreadable`、`HostTokenTrackerHermesMetricsMissing`
-
-这两条只针对 `Server-NixOS`。前者在 `state.db` 对 Token Tracker 用户不可读并持续 20
-分钟后触发；后者在节点可达但缺少该 textfile 指标并持续 30 分钟后触发。目录变成
-`0700` 时，sync 仍会成功退出，但 Hermes 用量不会再上报。
-
-```console
-stat -c '%A %U %G %n' /data/apps/hermes/.hermes /data/apps/hermes/.hermes/state.db
-runuser -u loki-sharp -- test -r /data/apps/hermes/.hermes/state.db && echo readable
-cat /var/lib/prometheus-node-exporter/textfile/token-tracker-hermes.prom
-journalctl --user-unit token-tracker.service --since "-1 hour"
-```
-
-`hermes-state-group-read.service` 盯着这个目录的权限和属组。目录不是 `2750` 时
-改回 `2750`（组可进入，保留 setgid，不加组写）；属组不是 `hermes` 时把目录、`state.db`、
-`state.db-wal`、`state.db-shm` 改成 `hermes`。`state.db` 和 `-wal` 缺组读、`-shm` 缺组读写时
-立刻补上，shm 一创建就补。权限位已经正确且属组已经是 `hermes` 时不再 chmod/chgrp，
-避免 inotify 自己触发自己。不要放宽 `.env`。这个 unit 有 `RequiresMountsFor=/data/apps`。
-Hermes 每次打开数据库都会把这三个文件收成 `0600`，一分钟定时器来不及，所以不要改回 timer。
-指标本身不再改权限，它只反映当前能不能读。
-确认服务在跑，并且下一次 sync 能解析 Hermes 会话。不要删除指标来制造 resolved。
-
 ## systemd 服务失败
 
 对应告警：`HostSystemdServiceCrashed`

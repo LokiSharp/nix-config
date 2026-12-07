@@ -19,9 +19,7 @@ in
     "caddy"
     "gitea"
     "grafana"
-    "minio"
     "postgres"
-    "sftpgo"
     "tailscale"
     "victoriametrics"
     "vmalert"
@@ -40,8 +38,6 @@ in
     enable = true;
     settings.Resolve.Domains = [ "lan" ];
   };
-
-  users.users."${myvars.username}".linger = true;
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions

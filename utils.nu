@@ -165,12 +165,10 @@ export def nixos-smoke [
         sing-box
         caddy
         gitea
-        sftpgo
         grafana
         alertmanager
         victoriametrics
         vmalert
-        minio
         postgresql
     ] {
         if not (do $unit_exists $unit) {

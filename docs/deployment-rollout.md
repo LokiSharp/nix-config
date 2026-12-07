@@ -58,7 +58,7 @@ just deploy-all 4
 - BIRD 内部 Loki-Net BGP 会话与 SLK OSPF 状态；
 - DN42 anycast DNS 节点的本地 SOA 查询；
 - VPS 到 `Test-NixOS` 的 SLK IPv4、SLK IPv6 和 Loki-Net IPv6 连通性；
-- PostgreSQL 查询，以及 Gitea、Grafana、MinIO、VictoriaMetrics、Alertmanager 和 Homepage 的本地 HTTP 探测；
+- PostgreSQL 查询，以及 Gitea、Grafana、VictoriaMetrics、Alertmanager 和 Homepage 的本地 HTTP 探测；
 - 当前启动中、部署时间窗口内 priority 0..3 的 journal 日志。
 
 网络探测第一次出现丢包时会自动加长重试。重试丢包率不超过 10% 时记录警告但不阻断发布；不可达或丢包率超过 10% 时判定失败。SSH 会复用连接并自动重试，减少公网瞬时握手失败导致的误报。

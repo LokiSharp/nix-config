@@ -6,8 +6,6 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     nixpkgs-stable.url = "github:nixos/nixpkgs/nixos-26.11";
-    # MinIO was dropped from nixpkgs in 26.11. Keep the last packaged build.
-    nixpkgs-minio.url = "github:nixos/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable-small";
     # 26.11 dropped the nixpkgs-*-darwin branch. nixpkgs-26.11 is the Darwin channel.
     nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-26.11";

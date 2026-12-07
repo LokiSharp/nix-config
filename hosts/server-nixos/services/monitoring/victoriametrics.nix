@@ -114,22 +114,6 @@ in
             }
           ];
         }
-
-        {
-          job_name = "sftpgo-embedded-exporter";
-          scrape_interval = "30s";
-          metrics_path = "/metrics";
-          static_configs = [
-            {
-              targets = [ "127.0.0.1:10000" ];
-              labels = {
-                type = "app";
-                app = "sftpgo";
-                host = "Server-NixOS";
-              };
-            }
-          ];
-        }
       ]
       # --- Hosts --- #
       ++ (lib.attrsets.foldlAttrs

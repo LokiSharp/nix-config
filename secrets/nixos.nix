@@ -154,20 +154,6 @@ in
 
     (mkIf cfg.server.application.enable {
       sops.secrets = {
-        MINIO_ROOT_USER = {
-          sopsFile = "${mysecrets}/server/minio.yaml";
-        };
-        MINIO_ROOT_PASSWORD = {
-          sopsFile = "${mysecrets}/server/minio.yaml";
-        };
-
-        SFTPGO_DEFAULT_ADMIN_USERNAME = {
-          sopsFile = "${mysecrets}/server/sftpgo.yaml";
-        };
-        SFTPGO_DEFAULT_ADMIN_PASSWORD = {
-          sopsFile = "${mysecrets}/server/sftpgo.yaml";
-        };
-
         "gitea-db-password" = {
           sopsFile = "${mysecrets}/server/gitea-db-password.yaml";
           key = "password";

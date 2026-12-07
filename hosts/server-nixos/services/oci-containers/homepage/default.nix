@@ -25,7 +25,7 @@ in
     # check its logs via `journalctl -u podman-homepage`
     homepage = {
       hostname = "homepage";
-      image = "ghcr.io/gethomepage/homepage:latest";
+      image = "ghcr.io/gethomepage/homepage:v2.9.1";
       ports = [ "127.0.0.1:54401:3000" ];
       # https://github.com/louislam/uptime-kuma/wiki/Environment-Variables
       environment = {

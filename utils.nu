@@ -456,7 +456,7 @@ def ssh-command-with [
         return $first
     }
 
-    let ssh_error = ($first.stderr | str downcase)
+    let ssh_error = ($first.stderr | str lowercase)
     let mux_failed = [
         "mux_client_request_session"
         "control socket connect"

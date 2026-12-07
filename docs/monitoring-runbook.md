@@ -40,8 +40,7 @@ dummy 和回环接口不计入。
 collector 在 bridge input 上给容器 veth 打 skb mark 的低 8 位（策略路由只用 `0xff0000`，
 不会撞上 Tailscale），再在 inet filter forward 里只有该 mark 从公网上行口进出、且对端不在
 排除地址里时才计数，并把同一个 id 写进 ct mark，回包归到同一服务。现场 bridge 容器分别记到
-`podman-homepage.service`、`podman-sub2api.service`、
-`podman-sub2api-postgres.service` 和 `podman-sub2api-redis.service`。
+`podman-homepage.service`、`podman-sub2api.service` 和 `podman-sub2api-redis.service`。
 同一报文只走 input、output、forward 之一。没有所属服务的内核转发仍然不记。
 
 停掉的服务会删掉规则、`tx-*`/`rx-*` counter，以及 `/var/lib/public-network-accounting/units.tsv`

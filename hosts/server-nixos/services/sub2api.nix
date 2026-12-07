@@ -1,4 +1,5 @@
-{ lib
+{ config
+, lib
 , myvars
 , pkgs
 , ...
@@ -8,12 +9,15 @@ let
   stateDir = "/data/apps/sub2api";
   envFile = "${stateDir}/sub2api.env";
   networkName = "sub2api";
+  networkSubnet = "10.89.0.0/24";
+  databaseHost = "10.89.0.1";
+  appAddress = "10.89.0.250";
+  databasePort = toString config.services.postgresql.settings.port;
 
   # Official library images go through DaoCloud because Docker Hub is
   # unreliable over this host's IPv6 route. weishaw/sub2api is not on that
   # allowlist, so the app image is pulled from GHCR instead.
   appImage = "ghcr.io/wei-shaw/sub2api:0.2.27";
-  postgresImage = "m.daocloud.io/docker.io/library/postgres:18.7-alpine";
   redisImage = "m.daocloud.io/docker.io/library/redis:8.12.1-alpine";
 
   gaiConf = pkgs.writeText "sub2api-gai.conf" ''
@@ -37,7 +41,6 @@ let
 
     ${pkgs.coreutils}/bin/mkdir -p \
       ${lib.escapeShellArg "${stateDir}/data"} \
-      ${lib.escapeShellArg "${stateDir}/postgres"} \
       ${lib.escapeShellArg "${stateDir}/redis"}
     ${pkgs.coreutils}/bin/chown 1000:1000 ${lib.escapeShellArg "${stateDir}/data"}
 
@@ -53,11 +56,11 @@ let
       local key="$1"
       local value="$2"
       local tmp
-      tmp="$(${pkgs.coreutils}/bin/mktemp)"
+      tmp="$(${pkgs.coreutils}/bin/mktemp "$env_file.XXXXXX")"
       ${pkgs.gnugrep}/bin/grep -v "^''${key}=" "$env_file" > "$tmp" || true
       ${pkgs.coreutils}/bin/printf '%s=%s\n' "$key" "$value" >> "$tmp"
+      ${pkgs.coreutils}/bin/chmod 0640 "$tmp"
       ${pkgs.coreutils}/bin/mv "$tmp" "$env_file"
-      ${pkgs.coreutils}/bin/chmod 0640 "$env_file"
     }
 
     ensure() {
@@ -78,11 +81,29 @@ let
     redis_password="$(${pkgs.gnused}/bin/sed -n 's/^REDIS_PASSWORD=//p' "$env_file" | ${pkgs.coreutils}/bin/tail -n1)"
     upsert DATABASE_PASSWORD "$postgres_password"
     upsert REDISCLI_AUTH "$redis_password"
-    upsert POSTGRES_USER sub2api
-    upsert POSTGRES_DB sub2api
 
-    ${pkgs.podman}/bin/podman network exists ${lib.escapeShellArg networkName} \
-      || ${pkgs.podman}/bin/podman network create ${lib.escapeShellArg networkName}
+    if ! ${pkgs.podman}/bin/podman network exists ${networkName}; then
+      ${pkgs.podman}/bin/podman network create --subnet ${networkSubnet} \
+        --gateway ${databaseHost} ${networkName}
+    fi
+    network="$(
+      ${pkgs.podman}/bin/podman network inspect --format \
+        '{{.Driver}} {{range .Subnets}}{{.Subnet}} {{.Gateway}}{{end}}' ${networkName}
+    )"
+    if [ "$network" != "bridge ${networkSubnet} ${databaseHost}" ]; then
+      printf 'Unexpected Sub2API Podman network: %s\n' "$network" >&2
+      exit 1
+    fi
+  '';
+
+  configureDatabase = pkgs.writeShellScript "sub2api-db-setup" ''
+    set -eu
+    psql=${config.services.postgresql.package}/bin/psql
+    "$psql" -X -p ${databasePort} -U postgres -d sub2api -v ON_ERROR_STOP=1 \
+      -c 'REVOKE CONNECT ON DATABASE sub2api FROM PUBLIC'
+    # psql hashes the password before sending it to the database.
+    printf '%s\n%s\n' "$DATABASE_PASSWORD" "$DATABASE_PASSWORD" |
+      "$psql" -X -p ${databasePort} -U postgres -d sub2api -v ON_ERROR_STOP=1 -c '\password sub2api'
   '';
 
   commonExtraOptions = [
@@ -91,43 +112,11 @@ let
   ];
 in
 {
-  virtualisation.oci-containers.containers = {
-    sub2api-postgres = {
-      image = postgresImage;
-      autoStart = true;
-      pull = "missing";
-      hostname = "sub2api-postgres";
-      networks = [ networkName ];
-      environmentFiles = [ envFile ];
-      environment = {
-        POSTGRES_USER = "sub2api";
-        POSTGRES_DB = "sub2api";
-        PGDATA = "/var/lib/postgresql/data";
-        TZ = "Asia/Shanghai";
-      };
-      volumes = [
-        "${stateDir}/postgres:/var/lib/postgresql/data"
-      ];
-      # PG 15+ logs checkpoints at LOG on stderr. Podman/conmon records
-      # container stderr as journal priority 3, which trips deploy health.
-      cmd = [
-        "postgres"
-        "-c"
-        "log_checkpoints=off"
-      ];
-      extraOptions = commonExtraOptions ++ [
-        "--memory=1g"
-        "--cpus=1"
-        "--pids-limit=256"
-        "--health-cmd=pg_isready -U sub2api -d sub2api"
-        "--health-interval=10s"
-        "--health-timeout=5s"
-        "--health-retries=5"
-        "--health-start-period=10s"
-      ];
-      podman.sdnotify = "healthy";
-    };
+  networking.nftables.extraInputRules = ''
+    iifname "podman*" ip saddr ${appAddress} ip daddr ${databaseHost} tcp dport ${databasePort} accept
+  '';
 
+  virtualisation.oci-containers.containers = {
     sub2api-redis = {
       image = redisImage;
       autoStart = true;
@@ -165,10 +154,7 @@ in
       pull = "missing";
       hostname = "sub2api";
       networks = [ networkName ];
-      dependsOn = [
-        "sub2api-postgres"
-        "sub2api-redis"
-      ];
+      dependsOn = [ "sub2api-redis" ];
       ports = [ "127.0.0.1:${toString port}:${toString port}" ];
       environmentFiles = [ envFile ];
       environment = {
@@ -178,11 +164,11 @@ in
         SERVER_MODE = "release";
         # Full SaaS mode: billing, balance checks, and the admin billing UI.
         RUN_MODE = "standard";
-        DATABASE_HOST = "sub2api-postgres";
-        DATABASE_PORT = "5432";
+        DATABASE_HOST = databaseHost;
+        DATABASE_PORT = databasePort;
         DATABASE_USER = "sub2api";
         DATABASE_DBNAME = "sub2api";
-        DATABASE_SSLMODE = "disable";
+        DATABASE_SSLMODE = "require";
         DATABASE_MAX_OPEN_CONNS = "50";
         DATABASE_MAX_IDLE_CONNS = "10";
         REDIS_HOST = "sub2api-redis";
@@ -202,6 +188,7 @@ in
         "${stateDir}/data:/app/data"
       ];
       extraOptions = commonExtraOptions ++ [
+        "--ip=${appAddress}"
         "--cap-drop=ALL"
         # Image entrypoint uses su-exec to drop to uid 1000, then AUTO_SETUP
         # writes ./config.yaml under /app. That path is not on the data volume.
@@ -227,9 +214,6 @@ in
     tmpfiles.rules = [
       "d ${stateDir} 0750 root root -"
       "d ${stateDir}/data 0750 1000 1000 -"
-      # postgres:18-alpine runs as uid 70. tmpfiles must not reset this
-      # directory to root, or the running server cannot open PGDATA.
-      "d ${stateDir}/postgres 0700 70 70 -"
       "d ${stateDir}/redis 0750 root root -"
       "f ${envFile} 0640 root root -"
     ];
@@ -240,7 +224,6 @@ in
         wantedBy = [ "multi-user.target" ];
         before = [
           "podman-sub2api.service"
-          "podman-sub2api-postgres.service"
           "podman-sub2api-redis.service"
         ];
         after = [ "network-online.target" ];
@@ -256,16 +239,29 @@ in
         };
       };
 
+      sub2api-db-setup = {
+        description = "Configure the Sub2API database role and access";
+        after = [
+          "postgresql-setup.service"
+          "sub2api-prepare.service"
+        ];
+        requires = [
+          "postgresql-setup.service"
+          "sub2api-prepare.service"
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          User = "postgres";
+          Group = "postgres";
+          EnvironmentFile = envFile;
+          ExecStart = configureDatabase;
+        };
+      };
       podman-sub2api = {
         unitConfig.RequiresMountsFor = [ "/data/apps" ];
-        after = [ "sub2api-prepare.service" ];
-        requires = [ "sub2api-prepare.service" ];
-        serviceConfig.RestartSec = "10s";
-      };
-      podman-sub2api-postgres = {
-        unitConfig.RequiresMountsFor = [ "/data/apps" ];
-        after = [ "sub2api-prepare.service" ];
-        requires = [ "sub2api-prepare.service" ];
+        after = [ "sub2api-db-setup.service" ];
+        requires = [ "sub2api-db-setup.service" ];
         serviceConfig.RestartSec = "10s";
       };
       podman-sub2api-redis = {
@@ -280,8 +276,8 @@ in
   deployment.healthChecks = {
     requiredUnits = [
       "podman-sub2api"
-      "podman-sub2api-postgres"
       "podman-sub2api-redis"
+      "sub2api-db-setup"
     ];
     httpProbes.podman-sub2api = "http://127.0.0.1:${toString port}/health";
   };

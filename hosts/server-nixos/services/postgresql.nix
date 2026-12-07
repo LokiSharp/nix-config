@@ -34,8 +34,13 @@ in
 
     # Ensures that the specified databases exist.
     ensureDatabases = [
+      "sub2api"
     ];
     ensureUsers = [
+      {
+        name = "sub2api";
+        ensureDBOwnership = true;
+      }
     ];
     initdbArgs = [
       "--data-checksums"
@@ -94,6 +99,14 @@ in
 
       # "local" is for Unix domain socket connections only
       local   all             all                                     peer     map=superuser_map
+
+      # Only Sub2API's fixed Podman address (see sub2api.nix) can use its
+      # dedicated role over TCP, and that role can only connect to its own DB.
+      hostssl sub2api         sub2api         10.89.0.250/32          scram-sha-256
+      host    all             all             10.89.0.0/24            reject
+      host    all             sub2api         all                    reject
+      host    sub2api         all             all                    reject
+
       # IPv4 local connections:
       host    all             all             127.0.0.1/32            trust
       # IPv6 local connections:

@@ -8,7 +8,7 @@ _:
   httpVhostHasNoTls = true;
   portNotGloballyOpened = true;
   portsPublishedOnLoopback = true;
-  postgresNotPublished = true;
+  postgresIsOnHost = true;
   redisNotPublished = true;
   stateDirOnDataApps = true;
   gaiConfMounted = true;
@@ -16,11 +16,12 @@ _:
   secretsNotInNix = true;
   runModeIsStandard = true;
   autoSetupEnabled = true;
-  databaseIsInternal = true;
+  databaseIsDedicated = true;
+  databaseUsesRestrictedBridge = true;
   redisIsInternal = true;
   imagePinnedNotLatest = true;
   appImageFromGhcr = true;
-  depsUseDaocloudMirror = true;
+  redisUsesDaocloudMirror = true;
   appDropsCapabilities = true;
   appKeepsSandboxSetuid = true;
   redisDropsCapabilities = true;
@@ -30,7 +31,6 @@ _:
   waitsForHealthyDeps = true;
   prepareIsOneshot = true;
   containersRequirePrepare = true;
-  postgresCheckpointsSuppressed = true;
   healthProbeIsLive = true;
   requiredUnitsCoverStack = true;
 }

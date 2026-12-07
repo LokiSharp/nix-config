@@ -150,6 +150,7 @@ in
 
   # Colmena - remote deployment via SSH
   inherit colmena;
+  colmenaHive = inputs.colmena.lib.makeHive colmena;
 
   # macOS Hosts
   inherit darwinConfigurations;

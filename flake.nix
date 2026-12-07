@@ -9,6 +9,12 @@
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable-small";
     # 26.11 dropped the nixpkgs-*-darwin branch. nixpkgs-26.11 is the Darwin channel.
     nixpkgs-darwin.url = "github:nixos/nixpkgs/nixpkgs-26.11";
+    # The Colmena CLI comes from nixpkgs. This input supplies lib.makeHive
+    # until our pinned nixpkgs exposes pkgs.colmena.makeHive.
+    colmena = {
+      url = "github:nix-community/colmena/v0.5.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nix-darwin = {
       url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";

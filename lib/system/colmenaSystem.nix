@@ -37,6 +37,9 @@ in
           useGlobalPkgs = true;
           useUserPackages = true;
           backupFileExtension = "home-manager.backup";
+          # A later switch may need to back up the same path again. Replace the
+          # previous backup instead of failing the activation.
+          overwriteBackup = true;
           extraSpecialArgs = specialArgs;
           users."${myvars.username}".imports = home-modules;
         };

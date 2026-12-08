@@ -1,4 +1,7 @@
 { pkgs-unstable, ... }:
+let
+  herdr-core = pkgs-unstable.callPackage ./herdr-core.nix { };
+in
 {
   imports = [ ../../home/base/token-tracker.nix ];
 
@@ -12,6 +15,7 @@
     pkgs-unstable.codex
     pkgs-unstable.grok-build
     pkgs-unstable.herdr
+    herdr-core
     pkgs-unstable.opencode
     pkgs-unstable.pi-coding-agent
     pkgs-unstable.qwen-code

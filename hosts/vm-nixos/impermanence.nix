@@ -91,8 +91,12 @@
         # pi
         ".pi"
 
-        # herdr keeps sessions next to its config
+        # herdr TUI keeps sessions next to its config
         ".config/herdr"
+
+        # herdr-core, used by the Herdr app and mobile clients
+        ".config/herdr-core"
+        ".local/state/herdr-core"
 
         # opencode
         ".config/opencode"

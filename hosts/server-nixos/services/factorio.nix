@@ -1,14 +1,53 @@
 { config
 , lib
+, mysecrets
 , myvars
 , pkgs
 , ...
 }:
 let
   inherit (myvars.networking.hostsAddr.Server-NixOS) iface ipv4;
+  vmIpv4 = myvars.networking.hostsAddr.VM-NixOS.ipv4;
   port = 34197;
+  rconPort = 27015;
   stateDir = "/data/apps/factorio";
   overrideFile = "${stateDir}/server-settings-override.json";
+  # 2.1.25 has --rcon-password, not --rcon-password-file. Read the sops file
+  # at start and pass it only for the server process, not map creation.
+  rconWrapper = pkgs.writeShellScript "factorio-rcon-wrapper" ''
+    set -euo pipefail
+    real=${pkgs.factorio-headless}/bin/factorio
+    bind=''${FACTORIO_RCON_BIND:-}
+    password_file=''${FACTORIO_RCON_PASSWORD_FILE:-}
+    for arg in "$@"; do
+      case "$arg" in
+        --start-server|--start-server=*|--start-server-load-latest)
+          if [ -z "$bind" ] || [ -z "$password_file" ]; then
+            echo "factorio RCON bind or password file is unset" >&2
+            exit 1
+          fi
+          password=$(${pkgs.coreutils}/bin/tr -d '\r\n' < "$password_file")
+          if [ -z "$password" ]; then
+            echo "factorio RCON password file is empty" >&2
+            exit 1
+          fi
+          exec "$real" "$@" --rcon-bind "$bind" --rcon-password "$password"
+          ;;
+      esac
+    done
+    exec "$real" "$@"
+  '';
+  factorioPackage = pkgs.symlinkJoin
+    {
+      name = "factorio-headless-${pkgs.factorio-headless.version}";
+      paths = [ pkgs.factorio-headless ];
+      postBuild = ''
+        rm "$out/bin/factorio"
+        install -m 0555 ${rconWrapper} "$out/bin/factorio"
+      '';
+    } // {
+    version = pkgs.factorio-headless.version;
+  };
   # The module cats this file before every start. Create an empty object when
   # it is absent so the first deployment can boot. An existing file is kept.
   ensureOverride = pkgs.writeShellScript "factorio-ensure-override" ''
@@ -31,12 +70,27 @@ in
     "d ${stateDir} 0770 root factorio-data - -"
   ];
 
-  # Symlinks do not work with DynamicUser.
-  # https://github.com/systemd/systemd/issues/25097#issuecomment-1929074961
+  sops.secrets.factorio-rcon-password = {
+    sopsFile = "${mysecrets}/server/factorio-rcon-password.yaml";
+    key = "password";
+    owner = "root";
+    group = "factorio-data";
+    mode = "0440";
+    restartUnits = [ "factorio.service" ];
+  };
+
   systemd.services.factorio = {
+    after = [ "sops-install-secrets.service" ];
+    wants = [ "sops-install-secrets.service" ];
+    environment = {
+      FACTORIO_RCON_BIND = "${ipv4}:${toString rconPort}";
+      FACTORIO_RCON_PASSWORD_FILE = config.sops.secrets.factorio-rcon-password.path;
+    };
     unitConfig.RequiresMountsFor = [ "/data/apps" ];
     serviceConfig = {
       SupplementaryGroups = [ "factorio-data" ];
+      # Symlinks do not work with DynamicUser.
+      # https://github.com/systemd/systemd/issues/25097#issuecomment-1929074961
       BindPaths = [ "${stateDir}:/var/lib/factorio:rbind" ];
       # "+" runs as root, before the module reads the override file.
       ExecStartPre = lib.mkBefore [ "+${ensureOverride}" ];
@@ -64,7 +118,7 @@ in
   services.factorio = {
     enable = true;
     openFirewall = false;
-    package = pkgs.factorio-headless;
+    package = factorioPackage;
     inherit port;
     bind = ipv4;
     game-name = "SLK";
@@ -76,6 +130,7 @@ in
 
   networking.nftables.extraInputRules = ''
     iifname "${iface}" udp dport ${toString port} accept
+    iifname "${iface}" ip saddr ${vmIpv4} tcp dport ${toString rconPort} accept
   '';
 
   deployment.healthChecks.requiredUnits = [ "factorio" ];

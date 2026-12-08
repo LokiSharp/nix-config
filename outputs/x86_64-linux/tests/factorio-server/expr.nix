@@ -19,6 +19,14 @@ in
     !factorio.openFirewall
     && !(builtins.elem factorio.port config.networking.firewall.allowedUDPPorts);
   firewallOnLanNic = lib.hasInfix ''iifname "enp6s18" udp dport 34197 accept'' inputRules;
+  rconOnlyFromVm =
+    lib.hasInfix ''iifname "enp6s18" ip saddr 192.168.0.11 tcp dport 27015 accept'' inputRules
+    && !(builtins.elem 27015 config.networking.firewall.allowedTCPPorts);
+  rconBind = (service.environment.FACTORIO_RCON_BIND or "") == "192.168.0.12:27015";
+  rconPasswordFromSecret =
+    lib.hasSuffix "/factorio-rcon-password" (service.environment.FACTORIO_RCON_PASSWORD_FILE or "")
+    && config.sops.secrets.factorio-rcon-password.group == "factorio-data"
+    && config.sops.secrets.factorio-rcon-password.mode == "0440";
   stateOnDataApps = builtins.elem "/data/apps/factorio:/var/lib/factorio:rbind" (
     lib.toList service.serviceConfig.BindPaths
   );

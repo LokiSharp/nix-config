@@ -8,6 +8,9 @@ _:
   modsStayWritable = true;
   firewallNotGlobal = true;
   firewallOnLanNic = true;
+  rconOnlyFromVm = true;
+  rconBind = true;
+  rconPasswordFromSecret = true;
   stateOnDataApps = true;
   waitsForDataDisk = true;
   healthChecked = true;

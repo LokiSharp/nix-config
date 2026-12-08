@@ -135,7 +135,7 @@ just smoke "-2 minutes"
 私有 `nix-secrets` 仓库的 `.sops.yaml` 按文件授权：保留个人管理身份
 `LokiSharp` 和 `recovery_key`，其他接收者只包含实际声明使用该文件的主机。
 
-- LUKS 解锁密钥、数据库、Grafana、Cloudflare 和服务端 TLS 私钥仅授权 Server。
+- LUKS 解锁密钥、数据库、Grafana、Cloudflare、Factorio RCON 密码和服务端 TLS 私钥仅授权 Server。
 - SMTP 授权 Server 和 OVH；代理凭据授权使用代理服务的 VPS。
 - WireGuard 和 BGP 文件按各节点的实际声明授权。
 - GPG 子密钥文件授权 MacbookAir；CA 私钥与已停用服务的归档文件仅保留管理和恢复身份。

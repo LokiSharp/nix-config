@@ -19,7 +19,9 @@ rec {
       ipv4 = "192.168.0.12";
     };
     Test-NixOS = {
-      iface = "enp6s18";
+      # Primary name from systemd's slot policy. enp6s18 is only an altname,
+      # and nft iifname does not match altnames.
+      iface = "ens18";
       ipv4 = "192.168.0.13";
     };
   };

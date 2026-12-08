@@ -10,6 +10,7 @@ in
     disko.nixosModules.default
     ./disko-fs.nix
     ../vps/impermanence.nix
+    ../server-nixos/services/factorio.nix
   ]
   ++ map mylib.relativeToRoot [
     "modules/nixos/server/dn42.nix"

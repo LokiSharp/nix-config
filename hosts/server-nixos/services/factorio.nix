@@ -1,3 +1,5 @@
+# Shared by Server-NixOS and Test-NixOS. Server keeps saves on the data disk.
+# Test has no data disk; its root is tmpfs, so saves live on /persistent.
 { config
 , lib
 , mysecrets
@@ -6,7 +8,12 @@
 , ...
 }:
 let
-  inherit (myvars.networking.hostsAddr.Server-NixOS) iface ipv4;
+  hostName = config.networking.hostName;
+  inherit (myvars.networking.hostsAddr.${hostName}) iface ipv4;
+  onDataDisk = hostName == "Server-NixOS";
+  stateDir = if onDataDisk then "/data/apps/factorio" else "/persistent/apps/factorio";
+  stateMount = if onDataDisk then "/data/apps" else "/persistent";
+  rconSecret = if onDataDisk then "server/factorio-rcon-password.yaml" else "server/factorio-rcon-password-test.yaml";
   vmIpv4 = myvars.networking.hostsAddr.VM-NixOS.ipv4;
   # 192.168.0.200 is a LAN client, not a NixOS host.
   rconSources = [
@@ -15,7 +22,6 @@ let
   ];
   port = 34197;
   rconPort = 27015;
-  stateDir = "/data/apps/factorio";
   overrideFile = "${stateDir}/server-settings-override.json";
   # 2.1.25 has --rcon-password, not --rcon-password-file. Read the sops file
   # at start and pass it only for the server process, not map creation.
@@ -76,7 +82,7 @@ in
   ];
 
   sops.secrets.factorio-rcon-password = {
-    sopsFile = "${mysecrets}/server/factorio-rcon-password.yaml";
+    sopsFile = "${mysecrets}/${rconSecret}";
     key = "password";
     owner = "root";
     group = "factorio-data";
@@ -91,7 +97,7 @@ in
       FACTORIO_RCON_BIND = "${ipv4}:${toString rconPort}";
       FACTORIO_RCON_PASSWORD_FILE = config.sops.secrets.factorio-rcon-password.path;
     };
-    unitConfig.RequiresMountsFor = [ "/data/apps" ];
+    unitConfig.RequiresMountsFor = [ stateMount ];
     serviceConfig = {
       SupplementaryGroups = [ "factorio-data" ];
       # Symlinks do not work with DynamicUser.
@@ -126,7 +132,7 @@ in
     package = factorioPackage;
     inherit port;
     bind = ipv4;
-    game-name = "SLK";
+    game-name = if onDataDisk then "SLK" else "SLK-Test";
     lan = true;
     loadLatestSave = true;
     autosave-interval = 10;

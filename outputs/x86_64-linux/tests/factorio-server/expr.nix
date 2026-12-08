@@ -19,8 +19,8 @@ in
     !factorio.openFirewall
     && !(builtins.elem factorio.port config.networking.firewall.allowedUDPPorts);
   firewallOnLanNic = lib.hasInfix ''iifname "ens18" udp dport 34197 accept'' inputRules;
-  rconOnlyFromVm =
-    lib.hasInfix ''iifname "ens18" ip saddr 192.168.0.11 tcp dport 27015 accept'' inputRules
+  rconFromAllowedHosts =
+    lib.hasInfix ''iifname "ens18" ip saddr { 192.168.0.11, 192.168.0.200 } tcp dport 27015 accept'' inputRules
     && !(builtins.elem 27015 config.networking.firewall.allowedTCPPorts);
   rconBind = (service.environment.FACTORIO_RCON_BIND or "") == "192.168.0.12:27015";
   rconPasswordFromSecret =

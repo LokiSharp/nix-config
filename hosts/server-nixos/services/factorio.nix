@@ -8,6 +8,11 @@
 let
   inherit (myvars.networking.hostsAddr.Server-NixOS) iface ipv4;
   vmIpv4 = myvars.networking.hostsAddr.VM-NixOS.ipv4;
+  # 192.168.0.200 is a LAN client, not a NixOS host.
+  rconSources = [
+    vmIpv4
+    "192.168.0.200"
+  ];
   port = 34197;
   rconPort = 27015;
   stateDir = "/data/apps/factorio";
@@ -130,7 +135,7 @@ in
 
   networking.nftables.extraInputRules = ''
     iifname "${iface}" udp dport ${toString port} accept
-    iifname "${iface}" ip saddr ${vmIpv4} tcp dport ${toString rconPort} accept
+    iifname "${iface}" ip saddr { ${lib.concatStringsSep ", " rconSources} } tcp dport ${toString rconPort} accept
   '';
 
   deployment.healthChecks.requiredUnits = [ "factorio" ];

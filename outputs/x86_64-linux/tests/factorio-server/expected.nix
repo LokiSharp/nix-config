@@ -8,7 +8,7 @@ _:
   modsStayWritable = true;
   firewallNotGlobal = true;
   firewallOnLanNic = true;
-  rconOnlyFromVm = true;
+  rconFromAllowedHosts = true;
   rconBind = true;
   rconPasswordFromSecret = true;
   stateOnDataApps = true;

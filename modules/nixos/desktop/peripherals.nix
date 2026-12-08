@@ -6,6 +6,9 @@
   # $ nix search wget
   environment.systemPackages = with pkgs; [
     pulseaudio # provides `pactl`, which is required by some apps(e.g. sonic-pi)
+    # JACK clients should be started with pw-jack. Do not enable
+    # services.pipewire.jack, which injects a global LD_LIBRARY_PATH.
+    pipewire.jack
   ];
 
   # PipeWire is a new low-level multimedia framework.
@@ -19,8 +22,6 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    # If you want to use JACK applications, uncomment this
-    jack.enable = true;
     wireplumber.enable = true;
   };
   # rtkit is optional but recommended

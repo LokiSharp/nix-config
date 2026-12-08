@@ -22,7 +22,7 @@
       name = "JetBrainsMono Nerd Font";
       # use different font size on macOS
       size =
-        if pkgs.stdenv.isDarwin
+        if pkgs.stdenv.hostPlatform.isDarwin
         then 14
         else 13;
     };

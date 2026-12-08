@@ -3,7 +3,7 @@
 }:
 {
   environment.systemPackages = with pkgs; [
-    fastfetch.minimal
+    fastfetch-unwrapped
     vim
     neovim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     just # justfile

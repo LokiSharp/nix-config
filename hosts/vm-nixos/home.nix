@@ -7,9 +7,14 @@
   home.sessionPath = [ "$HOME/.grok/bin" ];
 
   home.packages = [
+    pkgs-unstable.antigravity-cli
     pkgs-unstable.claude-code
     pkgs-unstable.codex
     pkgs-unstable.grok-build
+    pkgs-unstable.herdr
+    pkgs-unstable.opencode
+    pkgs-unstable.pi-coding-agent
+    pkgs-unstable.qwen-code
   ];
 
   modules.desktop.hyprland = {

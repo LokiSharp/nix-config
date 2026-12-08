@@ -82,6 +82,23 @@
         # codex
         ".codex"
 
+        # antigravity cli, also read by gemini cli
+        ".gemini"
+
+        # qwen code
+        ".qwen"
+
+        # pi
+        ".pi"
+
+        # herdr keeps sessions next to its config
+        ".config/herdr"
+
+        # opencode
+        ".config/opencode"
+        ".local/share/opencode"
+        ".local/state/opencode"
+
         # token tracker
         ".tokentracker"
 

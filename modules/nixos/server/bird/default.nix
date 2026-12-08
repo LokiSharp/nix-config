@@ -89,7 +89,7 @@ in
       # SLK OSPF is IP protocol 89 on zt-slk0. Allow the adjacency and the
       # routes it installs without accepting every connection to this host.
       extraInputRules = ''
-        iifname "zt-slk0" meta l4proto ospf accept
+        iifname "zt-slk0" meta l4proto 89 accept
       '';
       extraForwardRules = ''
         iifname "zt-slk0" accept

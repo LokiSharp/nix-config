@@ -49,9 +49,9 @@ lib.mapAttrs
         && !(builtins.elem ''oifname "zt-slk0" accept'' inputLines);
       slkOspfAllowed =
         if config.services.bird.enable or false then
-          hasRule ''iifname "zt-slk0" meta l4proto ospf accept''
+          hasRule ''iifname "zt-slk0" meta l4proto 89 accept''
         else
-          !(hasRule ''meta l4proto ospf accept'');
+          !(hasRule ''meta l4proto 89 accept'');
       slkRoutedForward =
         if config.services.bird.enable or false then
           builtins.elem ''iifname "zt-slk0" accept'' forwardLines

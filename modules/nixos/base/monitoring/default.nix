@@ -20,6 +20,7 @@ in
     enable = true;
     listenAddress = "0.0.0.0";
     port = 9100;
+    openFirewall = false; # Access is restricted by the shared nftables rules.
     # There're already a lot of collectors enabled by default
     # https://github.com/prometheus/node_exporter?tab=readme-ov-file#enabled-by-default
     enabledCollectors = [

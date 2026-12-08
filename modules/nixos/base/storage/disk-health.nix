@@ -19,6 +19,7 @@ in
     enable = true;
     listenAddress = "0.0.0.0";
     port = 9633;
+    openFirewall = false; # Access is restricted by the shared nftables rules.
     maxInterval = "60s";
   };
 

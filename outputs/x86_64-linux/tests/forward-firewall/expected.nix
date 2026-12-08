@@ -5,9 +5,10 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
   allowsEstablishedTraffic = true;
   terminalDefaultDrop = true;
   noUnconditionalAccept = true;
-  zerotierScoped = true;
+  noBlanketZerotierAccess = true;
   dn42Scoped = true;
-  tailscaleScoped = true;
+  noBlanketTailscaleAccess = true;
+  tailscaleDirectPortOpen = true;
   lokiNetScoped = true;
   podmanScoped = true;
   preservesDynamicTables = true;

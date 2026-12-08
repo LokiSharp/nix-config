@@ -34,9 +34,19 @@ lib.mapAttrs
       allowsEstablishedTraffic = hasRule "ct state { established, related } accept";
       terminalDefaultDrop = forwardLines != [ ] && lib.last forwardLines == "counter drop";
       noUnconditionalAccept = !(builtins.elem "accept" forwardLines);
-      zerotierScoped = !host.features.zerotier.enable || hasRule ''iifname "zt-slk0" accept'';
+      noBlanketZerotierAccess =
+        !(hasRule ''iifname "zt-slk0" accept'')
+        && !(hasRule ''oifname "zt-slk0" accept'');
       dn42Scoped = !host.networks.dn42.enable || hasRule ''iifname "dn42-*" accept'';
-      tailscaleScoped = !host.features.tailscale.enable || hasRule ''iifname "tailscale0" accept'';
+      noBlanketTailscaleAccess =
+        !(hasRule ''iifname "tailscale0" accept'')
+        && !(hasRule ''oifname "tailscale0" accept'');
+      tailscaleDirectPortOpen =
+        !config.services.tailscale.enable
+        || (
+          builtins.elem config.services.tailscale.port config.networking.firewall.allowedUDPPorts
+          && hasRule ''iifname "zt-slk0" udp dport ${toString config.services.tailscale.port} drop''
+        );
       lokiNetScoped = !host.networks.loki-net.enable || hasRule "ip6 saddr 2a0e:aa07:e220::/44 accept";
       podmanScoped = !(config.virtualisation.podman.enable or false) || hasRule ''iifname "podman*" accept'';
       preservesDynamicTables = !config.networking.nftables.flushRuleset;

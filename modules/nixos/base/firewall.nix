@@ -5,6 +5,16 @@
 }:
 let
   configLib = mylib.withConfig config;
+  exporters = config.services.prometheus.exporters;
+  monitoringPorts = lib.unique (
+    lib.optional exporters.node.enable exporters.node.port
+    ++ lib.optional exporters.smartctl.enable exporters.smartctl.port
+  );
+  monitoringPortSet = lib.concatStringsSep ", " (map toString monitoringPorts);
+  # Server-NixOS is the only remote scraper. SLK comes from the host index.
+  # The Tailscale address is this node's stable tailnet IPv4.
+  serverSlk = mylib.hosts.server-nixos.networks.slk-net.IPv4;
+  serverTailscale = "100.64.1.250";
 in
 {
   options.networking.nftables = {
@@ -50,6 +60,16 @@ in
 
               # accept any localhost traffic
               iifname lo accept
+
+              # Only Server-NixOS may read exporter metrics remotely, and only
+              # from its own SLK or Tailscale address. Keep these ahead of
+              # established traffic and any interface-wide accepts.
+              ${lib.optionalString (monitoringPorts != [ ]) ''
+                iifname "zt-slk0" ip saddr ${serverSlk} tcp dport { ${monitoringPortSet} } accept
+                iifname "tailscale0" ip saddr ${serverTailscale} tcp dport { ${monitoringPortSet} } accept
+                tcp dport { ${monitoringPortSet} } drop
+              ''}
+
               iifname dummy0 accept
 
               # accept traffic originated from us

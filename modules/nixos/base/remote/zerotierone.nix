@@ -27,15 +27,9 @@ in
     };
   };
 
-  networking.nftables = lib.mkIf isEnabled {
-    extraInputRules = ''
-      iifname "${interfaceName}" accept
-    '';
-    extraForwardRules = ''
-      iifname "${interfaceName}" accept
-      oifname "${interfaceName}" accept
-    '';
-  };
+  # Do not accept every packet on zt-slk0. SSH, published web ports, ICMP,
+  # and UDP 9993 stay open through the shared firewall. Exporter ports are
+  # limited to Server-NixOS on this interface. Forwarding is not accepted.
 
   deployment.healthChecks.requiredUnits = lib.optional isEnabled "zerotierone";
 

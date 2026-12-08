@@ -130,8 +130,8 @@ in
                 metrics_path = "/metrics";
                 static_configs = [
                   {
-                    # Use the trusted overlay consistently; the default-deny
-                    # firewall does not expose exporters on the home LAN.
+                    # Scrape over SLK. Exporter ports also accept Server-NixOS
+                    # from its Tailscale address.
                     targets = [ "${host.networks.slk-net.IPv4}:9100" ];
                     labels.type = "node";
                     labels.host = hostname;

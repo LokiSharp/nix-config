@@ -9,7 +9,6 @@ let
     encode zstd gzip
     tls ${../../../certs/ecc-server.crt} ${config.sops.secrets."caddy-ecc-server.key".path} {
       protocols tls1.3 tls1.3
-      curves x25519 secp384r1 secp521r1
     }
   '';
   # An explicit http:// site stops Caddy from redirecting this host to HTTPS.

@@ -130,6 +130,21 @@ just smoke "-2 minutes"
 - 已知服务的 AppArmor label 是否可见
 - BIRD、ZeroTier、Tailscale 服务启用时，对应 CLI 是否可用
 
+## SOPS 接收者授权
+
+私有 `nix-secrets` 仓库的 `.sops.yaml` 按文件授权：保留个人管理身份
+`LokiSharp` 和 `recovery_key`，其他接收者只包含实际声明使用该文件的主机。
+
+- LUKS 解锁密钥、数据库、Grafana、Cloudflare 和服务端 TLS 私钥仅授权 Server。
+- SMTP 授权 Server 和 OVH；代理凭据授权使用代理服务的 VPS。
+- WireGuard 和 BGP 文件按各节点的实际声明授权。
+- GPG 子密钥文件授权 MacbookAir；CA 私钥与已停用服务的归档文件仅保留管理和恢复身份。
+- VM 当前没有真实 SOPS 秘密，不授予文件解密权限。新增文件默认只授权管理和恢复身份。
+
+新增秘密消费者时，必须同时更新接收者规则和文件元数据，并验证目标节点可解密。
+移除接收者时还应轮换 SOPS 数据密钥；这不等于轮换文件内的密码或网络私钥。
+历史 Git 版本仍受旧授权保护，收紧最新版本不能撤回此前的访问。
+
 ## 回滚
 
 如果部署后出现服务故障：

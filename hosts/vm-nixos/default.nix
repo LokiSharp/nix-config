@@ -1,4 +1,5 @@
-{ myvars
+{ lib
+, myvars
 , disko
 , ...
 }:
@@ -25,7 +26,17 @@ in
     settings.Resolve.Domains = [ "lan" ];
   };
 
-  users.users."${myvars.username}".linger = true;
+  users.users = {
+    ${myvars.username} = {
+      linger = true;
+      # Herdr on the phone. Only this user on this VM.
+      openssh.authorizedKeys.keys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHEG46HJc05EL210Ljgohz5I6aTLbKmoxVnBZYN4JAxe herdr-mobile"
+      ];
+    };
+    # The shared user module copies the user's keys onto root. Keep root on the global keys.
+    root.openssh.authorizedKeys.keys = lib.mkForce myvars.sshAuthorizedKeys;
+  };
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions

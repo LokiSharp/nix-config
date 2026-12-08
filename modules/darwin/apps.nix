@@ -1,6 +1,7 @@
 { config
 , lib
 , pkgs
+, pkgs-unstable
 , ...
 }:
 ##########################################################################
@@ -59,6 +60,8 @@ in
       nushell # my custom shell
       gnugrep # replace macOS's grep
       gnutar # replace macOS's tar
+      # Same nixpkgs-unstable pin as VM-NixOS, currently herdr 0.9.5.
+      pkgs-unstable.herdr
     ];
 
     variables = {

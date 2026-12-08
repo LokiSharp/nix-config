@@ -6,6 +6,8 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
   terminalDefaultDrop = true;
   noUnconditionalAccept = true;
   noBlanketZerotierAccess = true;
+  slkOspfAllowed = true;
+  slkRoutedForward = true;
   dn42Scoped = true;
   noBlanketTailscaleAccess = true;
   tailscaleDirectPortOpen = true;

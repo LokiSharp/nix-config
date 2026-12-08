@@ -84,15 +84,28 @@ in
     );
   };
 
-  networking.nftables = lib.mkIf this.networks.loki-net.enable {
-    extraInputRules = lib.optionalString (lokiNetPeers != { }) ''
-      ${lokiNetBgpRules}
-    '';
-    extraForwardRules = ''
-      ip6 saddr 2a0e:aa07:e220::/44 accept
-      ip6 daddr 2a0e:aa07:e220::/44 accept
-    '';
-  };
+  networking.nftables = lib.mkMerge [
+    {
+      # SLK OSPF is IP protocol 89 on zt-slk0. Allow the adjacency and the
+      # routes it installs without accepting every connection to this host.
+      extraInputRules = ''
+        iifname "zt-slk0" meta l4proto ospf accept
+      '';
+      extraForwardRules = ''
+        iifname "zt-slk0" accept
+        oifname "zt-slk0" accept
+      '';
+    }
+    (lib.mkIf this.networks.loki-net.enable {
+      extraInputRules = lib.optionalString (lokiNetPeers != { }) ''
+        ${lokiNetBgpRules}
+      '';
+      extraForwardRules = ''
+        ip6 saddr 2a0e:aa07:e220::/44 accept
+        ip6 daddr 2a0e:aa07:e220::/44 accept
+      '';
+    })
+  ];
 
   deployment.healthChecks.requiredUnits = [ "bird" ];
 

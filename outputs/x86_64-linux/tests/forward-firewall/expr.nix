@@ -18,6 +18,16 @@ lib.mapAttrs
           [ ]
         else
           [ (lib.head lines) ] ++ takeUntilChainEnd (lib.tail lines);
+      inputSections = lib.splitString "chain input {" ruleset;
+      inputLines =
+        if lib.length inputSections == 2 then
+          lib.filter
+            (
+              line: line != "" && !lib.hasPrefix "#" line
+            )
+            (map lib.trim (takeUntilChainEnd (lib.splitString "\n" (lib.last inputSections))))
+        else
+          [ ];
       forwardSections = lib.splitString "chain forward {" ruleset;
       forwardLines =
         if lib.length forwardSections == 2 then
@@ -35,8 +45,20 @@ lib.mapAttrs
       terminalDefaultDrop = forwardLines != [ ] && lib.last forwardLines == "counter drop";
       noUnconditionalAccept = !(builtins.elem "accept" forwardLines);
       noBlanketZerotierAccess =
-        !(hasRule ''iifname "zt-slk0" accept'')
-        && !(hasRule ''oifname "zt-slk0" accept'');
+        !(builtins.elem ''iifname "zt-slk0" accept'' inputLines)
+        && !(builtins.elem ''oifname "zt-slk0" accept'' inputLines);
+      slkOspfAllowed =
+        if config.services.bird.enable or false then
+          hasRule ''iifname "zt-slk0" meta l4proto ospf accept''
+        else
+          !(hasRule ''meta l4proto ospf accept'');
+      slkRoutedForward =
+        if config.services.bird.enable or false then
+          builtins.elem ''iifname "zt-slk0" accept'' forwardLines
+          && builtins.elem ''oifname "zt-slk0" accept'' forwardLines
+        else
+          !(builtins.elem ''iifname "zt-slk0" accept'' forwardLines)
+          && !(builtins.elem ''oifname "zt-slk0" accept'' forwardLines);
       dn42Scoped = !host.networks.dn42.enable || hasRule ''iifname "dn42-*" accept'';
       noBlanketTailscaleAccess =
         !(hasRule ''iifname "tailscale0" accept'')

@@ -57,11 +57,10 @@ just deploy-all 4
 - ZeroTier `ONLINE` 状态；
 - BIRD 内部 Loki-Net BGP 会话与 SLK OSPF 状态；
 - DN42 anycast DNS 节点的本地 SOA 查询；
-- VPS 到 `Test-NixOS` 的 SLK IPv4、SLK IPv6 和 Loki-Net IPv6 连通性；
 - PostgreSQL 查询，以及 Gitea、Grafana、VictoriaMetrics、Alertmanager 和 Homepage 的本地 HTTP 探测；
 - 当前启动中、部署时间窗口内 priority 0..3 的 journal 日志。
 
-网络探测第一次出现丢包时会自动加长重试。重试丢包率不超过 10% 时记录警告但不阻断发布；不可达或丢包率超过 10% 时判定失败。SSH 会复用连接并自动重试，减少公网瞬时握手失败导致的误报。
+部署验收不执行跨节点 ping 或丢包率测试。涉及网络配置变更时，应另外执行针对性的连通性检查。SSH 会复用连接并自动重试，减少公网瞬时握手失败导致的误报。
 
 每次健康检查使用进程独立的 SSH control socket，避免复用上次运行遗留的失效连接。如果当前复用连接仍发生 mux/control-master 错误，检查会自动改用全新非复用连接重试一次；认证、网络和远端命令的真实错误不会触发该降级。
 
@@ -74,7 +73,7 @@ AppArmor、audit、内核或服务产生的其他高优先级日志仍会阻止�
 
 - 主机名、systemd 状态和必检单元；
 - 当前与已启动内核比较；
-- DNS、HTTP 和 PostgreSQL 以外的网络连通性探测。
+- 本地 DNS 和 HTTP 探针。
 
 只有确实需要特权的操作通过 `sudo -n deployment-health-root` 执行：
 

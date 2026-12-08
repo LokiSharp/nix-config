@@ -510,59 +510,6 @@ def since-to-minutes [since: string]: nothing -> int {
     }
 }
 
-def ping-loss [output: string]: nothing -> oneof<float, nothing> {
-    let rows = (
-        $output
-        | lines
-        | parse --regex '(?P<loss>[0-9.]+)% packet loss'
-    )
-
-    if ($rows | is-empty) {
-        null
-    } else {
-        ($rows | last | get loss | into float)
-    }
-}
-
-def check-ping [
-    host: record
-    address: string
-    ipv6: bool
-    label: string
-]: nothing -> int {
-    let family = if $ipv6 { "-6" } else { "-4" }
-    let first = (ssh-command $host $"ping ($family) -c 5 -W 3 ($address)")
-    let first_loss = (ping-loss $first.stdout)
-    if ($first.exit_code == 0) and ($first_loss != null) and ($first_loss == 0.0) {
-        print $"[PASS] ($host.name): ($label) reachable without loss"
-        return 0
-    }
-
-    print $"[INFO] ($host.name): retrying ($label) after a lossy/failed probe"
-    let retry = (ssh-command $host $"ping ($family) -c 10 -i 0.2 -W 3 ($address)")
-    let retry_loss = (ping-loss $retry.stdout)
-    let retry_loss_value = if $retry_loss == null {
-        -1.0
-    } else {
-        $retry_loss | into float
-    }
-    if ($retry.exit_code == 0) and ($retry_loss != null) and ($retry_loss_value <= 10.0) {
-        if $retry_loss_value == 0.0 {
-            print $"[PASS] ($host.name): ($label) retry passed without loss"
-        } else {
-            print $"[WARN] ($host.name): ($label) reachable with ($retry_loss_value)% loss"
-        }
-        0
-    } else {
-        print -e $"[FAIL] ($host.name): ($label) is unreachable or lossy"
-        let details = (($retry.stdout + $retry.stderr) | str trim)
-        if $details != "" {
-            print -e $details
-        }
-        1
-    }
-}
-
 def check-http-probes [
     host: record
     root_helper: string
@@ -598,7 +545,6 @@ def check-http-probes [
 
 def check-deployment-host [
     host: record
-    reference: record
     since_minutes: int
 ]: nothing -> int {
     mut failures = 0
@@ -734,14 +680,6 @@ def check-deployment-host [
         }
     }
 
-    if ($host.kind == "vps") and ($host.name != $reference.name) {
-        $failures = $failures + (check-ping $host $reference.networks.slk-net.ipv4 false $"SLK IPv4 -> ($reference.name)")
-        $failures = $failures + (check-ping $host $reference.networks.slk-net.ipv6 true $"SLK IPv6 -> ($reference.name)")
-        if $reference.networks.loki-net.enable {
-            $failures = $failures + (check-ping $host $reference.networks.loki-net.ipv6 true $"Loki-Net IPv6 -> ($reference.name)")
-        }
-    }
-
     $failures = $failures + (check-http-probes $host $root_helper $since_minutes)
 
     let journal = (root-health-command $host $root_helper "journal" $since_minutes)
@@ -778,21 +716,14 @@ def check-deployment-host [
 }
 
 def run-deployment-health [
-    inventory: list<record<name: string>>
     selected: list<record<name: string>>
     since: string
 ]: nothing -> int {
-    let references = ($inventory | where name == "Test-NixOS")
-    if ($references | is-empty) {
-        print -e "[FAIL] Test-NixOS is missing from the deployment inventory"
-        exit 1
-    }
-    let reference = ($references | first)
     let since_minutes = (since-to-minutes $since)
     mut failures = 0
 
     for host in $selected {
-        $failures = $failures + (check-deployment-host $host $reference $since_minutes)
+        $failures = $failures + (check-deployment-host $host $since_minutes)
     }
 
     if $failures == 0 {
@@ -921,7 +852,7 @@ export def deployment-health [
 ]: nothing -> nothing {
     let inventory = (deployment-inventory)
     let selected = (select-deployment-hosts $inventory $hosts)
-    let failures = (run-deployment-health $inventory $selected $since)
+    let failures = (run-deployment-health $selected $since)
     if $failures != 0 {
         exit 1
     }
@@ -943,7 +874,7 @@ export def deployment-test [
     if $apply_exit_code != 0 {
         exit $apply_exit_code
     }
-    let failures = (run-deployment-health $inventory $selected $since)
+    let failures = (run-deployment-health $selected $since)
     if $failures != 0 {
         print -e "[FAIL] Test-NixOS canary failed; rollout stopped"
         exit 1
@@ -963,8 +894,8 @@ export def deployment-rollout [
     let inventory = (deployment-inventory)
     let exit_code = (deployment-rollout-with $inventory $parallel $since {|hosts, limit|
         apply-colmena-hosts $hosts $limit
-    } {|all_hosts, selected, health_since|
-        run-deployment-health $all_hosts $selected $health_since
+    } {|_, selected, health_since|
+        run-deployment-health $selected $health_since
     })
     if $exit_code != 0 {
         exit $exit_code

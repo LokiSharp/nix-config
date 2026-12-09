@@ -1,6 +1,7 @@
 { lib
 , myvars
 , disko
+, pkgs
 , ...
 }:
 let
@@ -25,6 +26,18 @@ in
     enable = true;
     settings.Resolve.Domains = [ "lan" ];
   };
+
+  # Official agy is a glibc binary and re-execs /proc/self/exe for its sandbox.
+  # nix-ld lets that binary run as itself. steam-run would hide /proc/self/exe.
+  programs.nix-ld.enable = true;
+  programs.nix-ld.libraries = with pkgs; [
+    glibc
+  ];
+
+  # Grok's player sandbox looks up bwrap on PATH. Devbox has it; the system did not.
+  environment.systemPackages = with pkgs; [
+    bubblewrap
+  ];
 
   users.users = {
     ${myvars.username} = {

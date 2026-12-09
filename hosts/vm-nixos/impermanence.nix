@@ -73,11 +73,16 @@
         ".config/Code/User"
         ".config/Code - Insiders/User"
 
-        # claude code
+        # claude code config, plus the native installer's version store and launcher
         ".claude"
+        ".local/share/claude"
+        ".local/bin"
 
         # grok
         ".grok"
+
+        # antigravity cli self-updater (agy). ~/.gemini above keeps its state.
+        ".agy"
 
         # codex
         ".codex"
@@ -85,11 +90,9 @@
         # antigravity cli, also read by gemini cli
         ".gemini"
 
-        # qwen code
-        ".qwen"
-
-        # pi
+        # pi config, plus the official installer's bundled Node
         ".pi"
+        ".local/share/pi-node"
 
         # herdr TUI keeps sessions next to its config
         ".config/herdr"
@@ -98,10 +101,11 @@
         ".config/herdr-core"
         ".local/state/herdr-core"
 
-        # opencode
+        # opencode config, data, and the self-updating binary
         ".config/opencode"
         ".local/share/opencode"
         ".local/state/opencode"
+        ".opencode"
 
         # token tracker
         ".tokentracker"

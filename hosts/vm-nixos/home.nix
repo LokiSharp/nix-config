@@ -5,9 +5,16 @@ in
 {
   imports = [ ../../home/base/token-tracker.nix ];
 
-  # Prefer Grok's managed binary so `grok update` can provide releases newer
-  # than the version currently available in nixpkgs.
-  home.sessionPath = [ "$HOME/.grok/bin" ];
+  # Prefer managed binaries so their own updaters can ship releases newer
+  # than the versions currently available in nixpkgs.
+  home.sessionPath = [
+    "$HOME/.grok/bin"
+    "$HOME/.agy/bin"
+    "$HOME/.codex/bin"
+    "$HOME/.opencode/bin"
+    "$HOME/.pi/agent/bin"
+    "$HOME/.local/share/claude/bin"
+  ];
 
   home.packages = [
     pkgs-unstable.antigravity-cli
@@ -18,7 +25,6 @@ in
     herdr-core
     pkgs-unstable.opencode
     pkgs-unstable.pi-coding-agent
-    pkgs-unstable.qwen-code
   ];
 
   modules.desktop.hyprland = {

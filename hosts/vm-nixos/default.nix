@@ -1,4 +1,5 @@
 { lib
+, mysecrets
 , myvars
 , disko
 , ...
@@ -25,6 +26,21 @@ in
   services.resolved = {
     enable = true;
     settings.Resolve.Domains = [ "lan" ];
+  };
+
+  sops = {
+    secrets.factorio-rcon-password = {
+      sopsFile = "${mysecrets}/server/factorio-rcon-password.yaml";
+      key = "password";
+      owner = myvars.username;
+      mode = "0400";
+    };
+    secrets.factorio-rcon-password-test = {
+      sopsFile = "${mysecrets}/server/factorio-rcon-password-test.yaml";
+      key = "password";
+      owner = myvars.username;
+      mode = "0400";
+    };
   };
 
   users.users = {

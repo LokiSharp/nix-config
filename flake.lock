@@ -249,10 +249,10 @@
     "mysecrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1796746585,
-        "narHash": "sha256-jEwFgyZ58sjtncz+avkzRCFh+2V+nDMLQuFvuAT8+q0=",
+        "lastModified": 1796837940,
+        "narHash": "sha256-Cb2NWqhJKPH6tdi6TOh90XycN/undY8UBtPXUigIJ3g=",
         "ref": "refs/heads/master",
-        "rev": "9fe364fce76178013db24fa21284b1f32030fd6c",
+        "rev": "8b83e1b8d9f4d4f1d41f8ce02bc8aaa31cdf7b1d",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/LokiSharp/nix-secrets.git"

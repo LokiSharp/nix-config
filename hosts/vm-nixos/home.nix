@@ -8,6 +8,7 @@ in
   # Prefer managed binaries so their own updaters can ship releases newer
   # than the versions currently available in nixpkgs.
   home.sessionPath = [
+    "$HOME/.local/lib/fhs-bin"
     "$HOME/.grok/bin"
     "$HOME/.agy/bin"
     "$HOME/.codex/bin"

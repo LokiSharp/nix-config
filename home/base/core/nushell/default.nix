@@ -6,6 +6,7 @@
 
     extraConfig = ''
       $env.PATH = ([
+        "${config.home.homeDirectory}/.local/lib/fhs-bin"
         "${config.home.homeDirectory}/.grok/bin"
         "${config.home.homeDirectory}/bin"
         "${config.home.homeDirectory}/.local/bin"

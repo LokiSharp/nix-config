@@ -101,11 +101,13 @@
         ".config/herdr-core"
         ".local/state/herdr-core"
 
-        # opencode config, data, and the self-updating binary
+        # opencode config, data, and the self-updating binary.
+        # fhs-bin is the steam-run launcher that stays ahead of that binary.
         ".config/opencode"
         ".local/share/opencode"
         ".local/state/opencode"
         ".opencode"
+        ".local/lib/fhs-bin"
 
         # token tracker
         ".tokentracker"

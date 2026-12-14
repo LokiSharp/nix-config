@@ -24,6 +24,7 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
     noExtraGroups = user.extraGroups == [ ];
     keyOnlyLogin = user.openssh.authorizedKeys.keys != [ ];
     notNixTrusted = !builtins.elem myvars.healthcheckUsername config.nix.settings.trusted-users;
+    rootOnlyNixTrust = config.nix.settings.trusted-users == [ "root" ];
     oneSudoCommand = builtins.length healthcheckCommands == 1;
     helperOnly = lib.all
       (

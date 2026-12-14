@@ -21,6 +21,14 @@ just test
 
 - `x86_64-linux/openssh-hardening`
 
+## Nix 守护进程权限
+
+所有 NixOS 节点和 MacbookAir 仅将 `root` 列入 `nix.settings.trusted-users`。
+Colmena 继续使用 root 部署，普通用户可以使用系统已配置的二进制缓存。
+MacbookAir 使用 Determinate Nix，由 nix-darwin 管理 `/etc/nix/nix.custom.conf`。
+首次切换如遇已有自定义文件冲突，请先备份并将需要保留的设置合并到
+`modules/darwin/nix-core.nix`，避免丢失本机配置。
+
 ## Audit
 
 当前 audit 模型：

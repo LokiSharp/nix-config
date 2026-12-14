@@ -5,6 +5,7 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
   noExtraGroups = true;
   keyOnlyLogin = true;
   notNixTrusted = true;
+  rootOnlyNixTrust = true;
   oneSudoCommand = true;
   helperOnly = true;
   skipsUserActivation = true;

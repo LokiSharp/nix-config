@@ -1,3 +1,4 @@
+{ config, lib, ... }:
 {
   ###################################################################################
   #
@@ -23,6 +24,17 @@
     settings.auto-optimise-store = false;
 
     gc.automatic = false;
+  };
+
+  # Determinate manages nix.conf itself while nix.enable is false.
+  environment.etc."nix/nix.custom.conf" = {
+    text = "trusted-users = ${lib.concatStringsSep " " config.nix.settings.trusted-users}\n";
+    # Stock installer files recognized by nix-darwin's modules/nix/default.nix.
+    knownSha256Hashes = [
+      "6787fade1cf934f82db554e78e1fc788705c2c5257fddf9b59bdd963ca6fec63"
+      "3bd68ef979a42070a44f8d82c205cfd8e8cca425d91253ec2c10a88179bb34aa"
+      "71f7fdc9f6c9e55ca0f2e6f85137037d660b3224a34d59305e8530ca292bc734"
+    ];
   };
 
   system.stateVersion = 5;

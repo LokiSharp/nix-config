@@ -52,10 +52,10 @@ just deploy-all 4
 - SSH 连接和远端主机名；
 - `systemctl is-system-running` 与失败单元；
 - 当前闭包内核与已启动内核是否一致；不一致时提示需要重启，但不单独阻断 switch 部署；
-- 从实际 NixOS 配置派生的必检 systemd 单元；
+- 逐项核对必检 systemd 单元，所有单元都必须为 `active`，返回状态数量不符也会阻止发布；
 - audit lost/backlog 计数；
 - ZeroTier `ONLINE` 状态；
-- BIRD 内部 Loki-Net BGP 会话与 SLK OSPF 状态；
+- 在运行 BIRD 的节点上，逐项核对 `requiredBirdProtocols` 中的 Loki-Net iBGP 会话和 SLK OSPF 协议，清单为空、缺少协议、协议重复或类型不符均会阻止发布。已加载的 iBGP 会话未达到 `up / Established` 时仅打印警告。OSPF 必须达到 `up / Running`，不检查邻居是否达到 `Full`；
 - DN42 anycast DNS 节点的本地 SOA 查询；
 - PostgreSQL 查询，以及 Gitea、Grafana、VictoriaMetrics、Alertmanager 和 Homepage 的本地 HTTP 探测；
 - 当前启动中、部署时间窗口内 priority 0..3 的 journal 日志。

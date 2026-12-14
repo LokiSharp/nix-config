@@ -201,7 +201,7 @@ in
         inherit (host) role kind deploymentTags sshPort;
         healthUser = myvars.healthcheckUsername;
         requiredUnits = lib.lists.sort builtins.lessThan config.deployment.healthChecks.requiredUnits;
-        httpProbes = config.deployment.healthChecks.httpProbes;
+        inherit (config.deployment.healthChecks) requiredBirdProtocols httpProbes;
         features = {
           diskHealth = host.features.diskHealth.enable;
           firewall = host.features.firewall.enable;

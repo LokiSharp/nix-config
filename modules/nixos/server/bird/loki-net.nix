@@ -42,19 +42,14 @@ let
       configLib.otherHosts
   );
 
-  # Helper to generate iBGP peer protocol
-  mkIBgpPeer =
-    { name
-    , neighbor
-    , isRRClient ? false
-    ,
-    }:
-    ''
-      protocol bgp ibgp_loki_net_${configLib.tools.replaceHyphens name}_v6 from loki_net_ibgp {
-        ${lib.optionalString isRRClient "rr client;"}
-        neighbor ${neighbor} as ${LOKI_NET_AS};
-      };
-    '';
+  # Use the same topology and protocol names for BIRD and deployment checks.
+  ibgpPeers = lib.filterAttrs
+    (name: host:
+      name != lib.toLower config.networking.hostName
+      && host.networks.loki-net.enable
+      && (isEdge || host.networks.loki-net.role == "edge"))
+    configLib.otherHosts;
+  ibgpName = name: "ibgp_loki_net_${configLib.tools.replaceHyphens name}_v6";
 
   # Helper to generate eBGP peer protocol
   mkEBgpPeer =
@@ -227,35 +222,13 @@ in
       peers
   );
 
-  ibgp_peers = lib.concatStrings (
-    lib.mapAttrsToList
-      (
-        n: v:
-          let
-            isRemoteLoki = v.networks.loki-net.enable;
-            isRemoteEdge = v.networks.loki-net.role == "edge";
-          in
-          if n == lib.toLower config.networking.hostName then
-            ""
-          else if isEdge then
-            if isRemoteLoki then
-              mkIBgpPeer
-                {
-                  name = n;
-                  neighbor = v.networks.slk-net.IPv6;
-                  isRRClient = !isRemoteEdge;
-                }
-            else
-              ""
-          else if isRemoteLoki && isRemoteEdge then
-            mkIBgpPeer
-              {
-                name = n;
-                neighbor = v.networks.slk-net.IPv6;
-              }
-          else
-            ""
-      )
-      configLib.otherHosts
-  );
+  ibgpNames = map ibgpName (builtins.attrNames ibgpPeers);
+  ibgp_peers = lib.concatStrings (lib.mapAttrsToList
+    (name: host: ''
+      protocol bgp ${ibgpName name} from loki_net_ibgp {
+        ${lib.optionalString (isEdge && host.networks.loki-net.role != "edge") "rr client;"}
+        neighbor ${host.networks.slk-net.IPv6} as ${LOKI_NET_AS};
+      };
+    '')
+    ibgpPeers);
 }

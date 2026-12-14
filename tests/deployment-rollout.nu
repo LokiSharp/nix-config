@@ -121,3 +121,38 @@ assert ((read-events $final_health_log) == [
 assert (
     (apply-colmena-hosts [] $parallel) == 0
 ) "an empty host list did not return without invoking Colmena"
+
+# systemctl is-active exits successfully when just one unit is active.
+let units = [sshd.service deployment-state-metrics.timer]
+let mixed = (unit-problems $units "active\ninactive\n")
+assert ($mixed == ["deployment-state-metrics.timer: inactive"]) "inactive timer was not identified"
+assert ((unit-problems $units "active\nactive\n") | is-empty) "healthy units rejected"
+for output in ["" "active\n" "active\nactive\nactive\n" "failed\nactive\n" "active\nunknown\n"] {
+    assert (not (unit-problems $units $output | is-empty)) "invalid unit states accepted"
+}
+
+let protocols = [ibgp_loki_net_vultr_jp_v6 slk_ospf_v4 slk_ospf_v6]
+let header = "BIRD ready.\nName Proto Table State Since Info"
+let bgp = "ibgp_loki_net_vultr_jp_v6 BGP --- up 2026-12-14 12:00:00 Established"
+let v4 = "slk_ospf_v4 OSPF master4 up 2026-12-14 12:00:00 Running"
+let v6 = "slk_ospf_v6 OSPF master6 up 12:00:00 Running"
+let healthy = ([$header $v6 $bgp $v4 "external BGP --- down 12:00:00 Idle"] | str join "\n")
+assert ((bird-problems $protocols $healthy) == {errors: [], warnings: []}) "healthy internal protocols rejected"
+let idle = ($healthy | str replace "up 2026-12-14 12:00:00 Established" "start 2026-12-14 12:00:00 Idle")
+let check = (bird-problems $protocols $idle)
+assert ($check.errors | is-empty) "idle iBGP blocked deployment"
+assert (($check.warnings | length) == 1 and ($check.warnings.0 | str contains "Idle")) "missing iBGP warning"
+for output in [
+    ""
+    $header
+    ([$v4 $v6] | str join "\n")
+    ([$bgp $v4] | str join "\n")
+    ($idle | str replace "Running" "Waiting")
+    ([$healthy $bgp] | str join "\n")
+    ($healthy | str replace "BGP" "OSPF")
+    ($healthy | str replace "Running" "NotRunning")
+    ($healthy | str replace "vultr_jp" "other")
+] {
+    assert (not ((bird-problems $protocols $output).errors | is-empty)) "missing or unhealthy BIRD protocols accepted"
+}
+assert (not ((bird-problems [] $healthy).errors | is-empty)) "empty BIRD inventory accepted"

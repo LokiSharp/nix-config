@@ -107,7 +107,11 @@ in
     })
   ];
 
-  deployment.healthChecks.requiredUnits = [ "bird" ];
+  deployment.healthChecks = {
+    requiredUnits = [ "bird" ];
+    requiredBirdProtocols = [ "slk_ospf_v4" "slk_ospf_v6" ]
+      ++ lib.optionals this.networks.loki-net.enable loki-net.ibgpNames;
+  };
 
   boot.kernel.sysctl = {
     "net.ipv4.conf.default.rp_filter" = 0;

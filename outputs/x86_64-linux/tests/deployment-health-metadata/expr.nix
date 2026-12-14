@@ -20,6 +20,17 @@ lib.mapAttrs
           builtins.hasAttr unit config.systemd.services;
     in
     {
+      birdProtocolsMatch =
+        if config.services.bird.enable then
+          let
+            declarations = lib.concatMap
+              (line:
+                let match = builtins.match "[[:space:]]*protocol (bgp|ospf v[23]) ((ibgp_loki_net_|slk_ospf_)[^ ]+) .*" line;
+                in lib.optional (match != null) (builtins.elemAt match 1))
+              (lib.splitString "\n" config.services.bird.config);
+          in
+          declarations != [ ] && lib.sort builtins.lessThan declarations == lib.sort builtins.lessThan healthChecks.requiredBirdProtocols
+        else healthChecks.requiredBirdProtocols == [ ];
       requiredUnitsExist = lib.all unitExists healthChecks.requiredUnits;
       requiredUnitsUnique = lib.length healthChecks.requiredUnits == lib.length (lib.unique healthChecks.requiredUnits);
       probesHaveRequiredUnits = lib.all

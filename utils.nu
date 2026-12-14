@@ -543,6 +543,57 @@ def check-http-probes [
     $failures
 }
 
+# is-active reports one state per requested unit, but exits 0 if ANY is active.
+def unit-problems [units: list<string>, output: string]: nothing -> list<string> {
+    let states = ($output | lines)
+    if ($states | length) != ($units | length) {
+        return [$"expected ($units | length) unit states, received ($states | length)"]
+    }
+
+    $units | enumerate | each {|item|
+        let state = ($states | get $item.index)
+        if $state != "active" { $"($item.item): ($state)" }
+    }
+}
+
+def bird-problems [expected: list<string>, output: string]: nothing -> record {
+    mut errors = []
+    mut warnings = []
+    if ($expected | is-empty) {
+        return {errors: ["missing BIRD protocol inventory"], warnings: []}
+    }
+
+    # birdc show protocols columns: Name Proto Table State Since Info.
+    let rows = ($output | lines | each {|line| $line | str trim | split row --regex '\s+' })
+    let observed = ($rows | each {|row| $row.0? } | where {|name| $name =~ '^(ibgp_loki_net_|slk_ospf_)' })
+    for name in ($expected | append $observed | uniq) {
+        let matches = ($rows | where {|row| $row.0? == $name })
+        if ($matches | is-empty) {
+            $errors = ($errors | append $"($name): missing")
+        } else if ($matches | length) != 1 {
+            $errors = ($errors | append $"($name): duplicate protocol")
+        } else {
+            let row = $matches.0
+            let bgp = ($name | str starts-with "ibgp_loki_net_")
+            let proto = if $bgp { "BGP" } else { "OSPF" }
+            let info = if $bgp { "Established" } else { "Running" }
+            # "timeformat protocol iso long" prints the date and time separately.
+            let status = if ($row.4? | default "") =~ '^\d{4}-\d{2}-\d{2}$' { $row.6? } else { $row.5? }
+            if ($row.1? != $proto) or ($row.4? == null) {
+                $errors = ($errors | append $"($name): invalid protocol row")
+            } else if ($row.3? != "up") or ($status != $info) {
+                let detail = ($row | str join " ")
+                if $bgp {
+                    $warnings = ($warnings | append $detail)
+                } else {
+                    $errors = ($errors | append $detail)
+                }
+            }
+        }
+    }
+    {errors: $errors, warnings: $warnings}
+}
+
 def check-deployment-host [
     host: record
     since_minutes: int
@@ -599,13 +650,17 @@ def check-deployment-host [
     }
 
     if not ($host.requiredUnits | is-empty) {
-        let units = ($host.requiredUnits | each {|unit| systemd-unit-name $unit } | str join " ")
-        let active_units = (ssh-command $host $"systemctl is-active ($units)")
-        if $active_units.exit_code == 0 {
-            print $"[PASS] ($host.name): (($host.requiredUnits | length)) required systemd units active"
+        let units = ($host.requiredUnits | each {|unit| systemd-unit-name $unit })
+        let active_units = (ssh-command $host $"systemctl is-active ($units | str join ' ')")
+        let problems = (unit-problems $units $active_units.stdout)
+        if ($active_units.exit_code == 0) and ($problems | is-empty) {
+            print $"[PASS] ($host.name): ($units | length) required systemd units active"
         } else {
-            print -e $"[FAIL] ($host.name): one or more required systemd units inactive"
-            print -e (($active_units.stdout + $active_units.stderr) | str trim)
+            print -e $"[FAIL] ($host.name): required systemd unit check failed"
+            $problems | each {|problem| print -e $problem }
+            if $active_units.exit_code != 0 {
+                print -e ($active_units.stderr | str trim)
+            }
             $failures = $failures + 1
         }
     }
@@ -654,17 +709,16 @@ def check-deployment-host [
             print -e (($bird.stdout + $bird.stderr) | str trim)
             $failures = $failures + 1
         } else {
-            let internal_bgp = ($bird.stdout | lines | where {|line| $line | str contains "ibgp_loki_net_" })
-            let bad_bgp = ($internal_bgp | where {|line| not ($line | str contains "Established") })
-            let ospf = ($bird.stdout | lines | where {|line| $line =~ '^slk_ospf_' })
-            let bad_ospf = ($ospf | where {|line| not ($line | str contains "Running") })
-
-            if ($bad_bgp | is-empty) and ($bad_ospf | is-empty) {
-                print $"[PASS] ($host.name): internal BGP and OSPF protocols healthy"
-            } else {
+            let problems = (bird-problems ($host.requiredBirdProtocols? | default []) $bird.stdout)
+            for warning in $problems.warnings {
+                print -e $"[WARN] ($host.name): iBGP session not established: ($warning)"
+            }
+            if not ($problems.errors | is-empty) {
                 print -e $"[FAIL] ($host.name): unhealthy internal routing protocols"
-                $bad_bgp | append $bad_ospf | each {|line| print -e $line }
+                $problems.errors | each {|problem| print -e $problem }
                 $failures = $failures + 1
+            } else if ($problems.warnings | is-empty) {
+                print $"[PASS] ($host.name): internal BGP and OSPF protocols healthy"
             }
         }
     }

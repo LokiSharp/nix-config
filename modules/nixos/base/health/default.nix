@@ -63,6 +63,12 @@ in
       description = "Systemd units that must be active after deployment.";
     };
 
+    requiredBirdProtocols = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      description = "Internal BIRD protocols that must be present and healthy after deployment.";
+    };
+
     httpProbes = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };

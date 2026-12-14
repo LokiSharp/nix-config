@@ -1,6 +1,8 @@
 { lib, outputs, ... }:
 
 lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
+  dedicatedKeys = true;
+  clientIdentity = true;
   normalUser = true;
   noExtraGroups = true;
   keyOnlyLogin = true;

@@ -9,6 +9,9 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
   let
     config = outputs.nixosConfigurations.${name}.config;
     user = config.users.users.${myvars.healthcheckUsername};
+    adminKeys = config.users.users.root.openssh.authorizedKeys.keys
+      ++ config.users.users.${myvars.username}.openssh.authorizedKeys.keys;
+    clientKey = config.sops.secrets.healthcheck-ssh or null;
     healthcheckRules = lib.filter
       (
         rule: builtins.elem myvars.healthcheckUsername rule.users
@@ -20,6 +23,17 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
     vscodeConditions = config.systemd.user.services.auto-fix-vscode-server.unitConfig.ConditionUser;
   in
   {
+    dedicatedKeys = user.openssh.authorizedKeys.keys == myvars.healthcheck.authorizedKeys
+      && lib.all
+      (key:
+        let blob = builtins.elemAt (lib.splitString " " key) 2;
+        in lib.hasPrefix "restrict ssh-ed25519 " key && lib.all (admin: !(lib.hasInfix blob admin)) adminKeys)
+      user.openssh.authorizedKeys.keys;
+    clientIdentity =
+      if name == "VM-NixOS" then
+        clientKey.owner == myvars.username && clientKey.mode == "0400"
+        && lib.hasSuffix "/healthcheck/${myvars.healthcheck.active.${name}}.yaml" (toString clientKey.sopsFile)
+      else clientKey == null;
     normalUser = user.isNormalUser;
     noExtraGroups = user.extraGroups == [ ];
     keyOnlyLogin = user.openssh.authorizedKeys.keys != [ ];

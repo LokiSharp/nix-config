@@ -13,6 +13,7 @@ in
     ./disko-fs.nix
     ./impermanence.nix
     ./agy-sandbox.nix
+    ../../secrets/healthcheck-client.nix
   ];
 
   systemd.network.enable = true;

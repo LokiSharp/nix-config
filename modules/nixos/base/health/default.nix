@@ -89,7 +89,7 @@ in
       home = "/var/lib/${myvars.healthcheckUsername}";
       createHome = true;
       shell = pkgs.bashInteractive;
-      openssh.authorizedKeys.keys = myvars.sshAuthorizedKeys;
+      openssh.authorizedKeys.keys = myvars.healthcheck.authorizedKeys;
     };
 
     # The account only runs short-lived remote probes. Starting the generic

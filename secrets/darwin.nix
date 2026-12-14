@@ -8,6 +8,7 @@
 {
   imports = [
     sops-nix.darwinModules.sops
+    ./healthcheck-client.nix
   ];
 
   environment.systemPackages = [

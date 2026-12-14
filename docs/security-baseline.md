@@ -147,7 +147,7 @@ just smoke "-2 minutes"
 - SMTP 授权 Server 和 OVH；代理凭据授权使用代理服务的 VPS。
 - WireGuard 和 BGP 文件按各节点的实际声明授权。
 - GPG 子密钥文件授权 MacbookAir；CA 私钥与已停用服务的归档文件仅保留管理和恢复身份。
-- VM 当前没有真实 SOPS 秘密，不授予文件解密权限。新增文件默认只授权管理和恢复身份。
+- 每份 healthcheck SSH 私钥只授权对应的 VM-NixOS 或 MacbookAir，以及管理和恢复身份。轮换流程见[部署文档](deployment-rollout.md#健康检查密钥轮换)。
 
 新增秘密消费者时，必须同时更新接收者规则和文件元数据，并验证目标节点可解密。
 移除接收者时还应轮换 SOPS 数据密钥；这不等于轮换文件内的密码或网络私钥。

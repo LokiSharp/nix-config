@@ -1,5 +1,6 @@
 { lib }: {
   username = "loki-sharp";
+  healthcheck = import ./healthcheck.nix { inherit lib; };
   healthcheckUsername = "healthcheck";
   userfullname = "LokiSharp";
   useremail = "loki.sharp@gmail.com";

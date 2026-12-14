@@ -105,3 +105,42 @@ nu -c 'use ./utils.nu *; deployment-test --skip-check --parallel 2'
 ```
 
 `--skip-check` 只适合已经单独执行过完整 flake 检查的情况。完整发布时应优先保留默认预检。
+
+## 首次启用专用健康检查密钥
+
+VM-NixOS 和 MacbookAir 各使用一把 Ed25519 私钥。SOPS 将当前版本安装为
+`/run/secrets/healthcheck-ssh`，仅供日常用户读取（0400）。所有 NixOS 节点的
+`healthcheck` 账号只接受 `vars/healthcheck.nix` 列出的公钥。公钥带有 `restrict`，
+禁止转发和分配终端，仍允许以该普通用户执行非交互命令。root 部署密钥不变。
+
+首次迁移需先让部署端拿到密钥。提交配置后，在原有管理员 SSH 连接仍可用时，
+用 Colmena 单独更新 VM-NixOS（`colmena apply --on VM-NixOS`），在 VM 上执行
+`just deploy-health VM-NixOS`，确认专用密钥可用。随后从 VM 执行
+`just deploy-all`，由 Test-NixOS 先验收，再更新其他节点。MacbookAir 另行切换
+Darwin 配置。未迁移的目标不会接受新密钥，旧客户端也无法检查已迁移的目标。
+
+两端的首次连接和重试都使用 `ssh -F /etc/ssh/healthcheck.conf`，不读取个人 SSH
+配置或使用 agent。需要额外的跳板或主机别名时，在 `secrets/healthcheck-client.nix`
+中声明。保留 SSH 主机验证。Mac 上可直接验证登录，例如
+`ssh -F /etc/ssh/healthcheck.conf -o BatchMode=yes healthcheck@Test-NixOS hostname`。
+
+## 健康检查密钥轮换
+
+每次轮换一个客户端。以 VM 从 v1 切换到 v2 为例，Mac 使用 `MacbookAir` 替换主机名。
+在受信任的机器上准备好 `sops`、`jq` 和 `ssh-keygen`，从主仓库执行
+
+```console
+scripts/new-healthcheck-key ~/codes/nix-secrets VM-NixOS v2
+```
+
+脚本只新增带版本号的密文、公钥和 CI 占位文件。临时私钥用完即清理，Linux 可将
+`TMPDIR` 设为 `/dev/shm`。版本号不得重用。发布每个阶段前均需提交主仓库变更。
+
+1. 在私有仓库提交并推送新密文，再执行 `just upp mysecrets`。将 `vars/healthcheck.nix`
+   中的 VM 版本改为 `[ "v1" "v2" ]`，连同公钥、CI 占位文件及锁文件提交。
+   执行 `just deploy-all`，确保所有目标接受两把公钥。列表首项仍是客户端使用的版本。
+2. 改为 `[ "v2" "v1" ]`，更新对应客户端。VM 执行 `just deploy-all` 后重新运行
+   `just deploy-health`，Mac 切换后用专用配置逐台验证。旧公钥仍有效，验证失败时可切回 v1。
+3. 全部验证通过后只保留 `[ "v2" ]`，重新发布到所有节点，撤销旧公钥。
+   删除退役密文时同步更新锁文件并清理对应公钥和 CI 占位文件。
+   若旧私钥疑似泄露，应尽快撤销旧公钥，并避免回滚到仍授权该密钥的系统代。

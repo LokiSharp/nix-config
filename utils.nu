@@ -372,6 +372,14 @@ export def deployment-health-root [
 }
 
 def deployment-inventory []: nothing -> list<record<name: string>> {
+    # Catch an unprovisioned deployment client before applying the canary.
+    for file in [/etc/ssh/healthcheck.conf /run/secrets/healthcheck-ssh] {
+        if not ($file | path exists) {
+            print -e $"[FAIL] missing ($file). Provision the healthcheck client first. See docs/deployment-rollout.md"
+            exit 1
+        }
+    }
+
     let metadata_result = (nix eval .#deploymentHostMetadata --json --show-trace | complete)
     if $metadata_result.exit_code != 0 {
         print -e "[FAIL] failed to evaluate .#deploymentHostMetadata"
@@ -432,6 +440,8 @@ def ssh-command-with [
     let destination = $"($host.healthUser)@($host.targetHost)"
     let control_path = $"/tmp/nix-config-health-($nu.pid)-%C"
     let common_arguments = [
+        -F
+        /etc/ssh/healthcheck.conf
         -p
         ($host.targetPort | into string)
         -o

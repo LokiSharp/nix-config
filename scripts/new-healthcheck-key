@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Generate a new version without replacing a deployed key.
+set -euo pipefail
+umask 077
+if [[ $# != 3 || ! $2 =~ ^(VM-NixOS|MacbookAir)$ || ! $3 =~ ^v[1-9][0-9]*$ ]]; then
+  echo "usage: $0 /path/to/nix-secrets VM-NixOS|MacbookAir vN" >&2
+  exit 2
+fi
+root=$(cd "$(dirname "$0")/.." && pwd)
+secrets=$(cd "$1" && pwd)
+id="$2-$3"
+file="healthcheck/$id.yaml"
+pub="$root/vars/healthcheck/$id.pub"
+fixture="$root/ci/mysecrets/$file"
+cd "$secrets"
+[[ -f .sops.yaml && "$secrets" != "$root" ]]
+for path in "$file" "$pub" "$fixture"; do
+  if [[ -e "$path" ]]; then
+    echo "Already exists: $path" >&2
+    exit 1
+  fi
+done
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/healthcheck.XXXXXXXX")
+trap 'rm -f "$tmp/key" "$tmp/key.pub" "$tmp/encrypted"; rmdir "$tmp"' EXIT
+ssh-keygen -q -t ed25519 -N '' -C "healthcheck-$id" -f "$tmp/key"
+jq -Rs '{private_key: .}' < "$tmp/key" |
+  sops encrypt --filename-override "$file" --input-type json --output-type yaml > "$tmp/encrypted"
+# Fail if SOPS used the default management-only rule or unexpected recipients.
+expected=$(awk -v host="&$2" '$2==host || $2=="&LokiSharp" || $2=="&recovery_key" {print $3}' .sops.yaml | sort)
+actual=$(awk '/recipient: age1/ {print $NF}' "$tmp/encrypted" | sort)
+[[ $(echo "$expected" | wc -l) -eq 3 && "$actual" == "$expected" ]] || {
+  echo "Unexpected SOPS recipients for $id" >&2
+  exit 1
+}
+grep -q '^private_key: ENC\[' "$tmp/encrypted"
+mkdir -p healthcheck "$(dirname "$pub")" "$(dirname "$fixture")"
+set -o noclobber
+cat "$tmp/encrypted" > "$file"
+cat "$tmp/key.pub" > "$pub"
+echo 'private_key: ci-placeholder' > "$fixture"
+ssh-keygen -lf "$pub"

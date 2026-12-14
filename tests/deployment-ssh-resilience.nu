@@ -11,16 +11,16 @@ def has-argument [arguments: list<string>, expected: string]: nothing -> bool {
 }
 
 def is-initial-attempt [arguments: list<string>]: nothing -> bool {
-    has-argument $arguments "ControlMaster=auto"
+    ($arguments | first 2) == [-F /etc/ssh/healthcheck.conf] and (has-argument $arguments "ControlMaster=auto")
 }
 
 def is-fallback-attempt [arguments: list<string>]: nothing -> bool {
-    (has-argument $arguments "ControlMaster=no") and (has-argument $arguments "ControlPath=none")
+    ($arguments | first 2) == [-F /etc/ssh/healthcheck.conf] and (has-argument $arguments "ControlMaster=no") and (has-argument $arguments "ControlPath=none")
 }
 
 let host = {
     name: Test-NixOS
-    healthUser: root
+    healthUser: healthcheck
     targetHost: 192.0.2.10
     targetPort: 2222
 }
@@ -37,7 +37,7 @@ let initial_arguments = ($success.stdout | from json)
 assert ($success.exit_code == 0) "successful SSH result was not returned"
 assert (has-argument $initial_arguments "-p") "SSH port flag is missing"
 assert (has-argument $initial_arguments "2222") "configured SSH port is missing"
-assert (has-argument $initial_arguments "root@192.0.2.10") "SSH destination is missing"
+assert (has-argument $initial_arguments "healthcheck@192.0.2.10") "SSH destination is missing"
 assert (has-argument $initial_arguments "hostname") "remote command is missing"
 assert (
     $initial_arguments | any {|argument|

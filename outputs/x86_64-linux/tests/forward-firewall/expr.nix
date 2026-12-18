@@ -47,6 +47,22 @@ lib.mapAttrs
       noBlanketZerotierAccess =
         !(builtins.elem ''iifname "zt-slk0" accept'' inputLines)
         && !(builtins.elem ''oifname "zt-slk0" accept'' inputLines);
+      ibgpIngressMatchesPeers =
+        let
+          protocols = config.deployment.healthChecks.requiredBirdProtocols;
+          expected = lib.concatMap
+            (peerName:
+              let
+                peer = mylib.hosts.${peerName};
+                protocol = "ibgp_loki_net_${lib.replaceStrings [ "-" ] [ "_" ] peerName}_v6";
+              in
+              lib.optional (builtins.elem protocol protocols)
+                ''iifname "zt-slk0" ip6 saddr ${peer.networks.slk-net.IPv6} ip6 daddr ${host.networks.slk-net.IPv6} tcp dport 179 accept'')
+            (builtins.attrNames mylib.hosts);
+          actual = lib.filter (line: lib.hasInfix "zt-slk0" line && lib.hasInfix "tcp dport 179" line) inputLines;
+        in
+        lib.sort builtins.lessThan actual == lib.sort builtins.lessThan expected
+        && !(builtins.elem 179 config.networking.firewall.allowedTCPPorts);
       slkOspfAllowed =
         if config.services.bird.enable or false then
           hasRule ''iifname "zt-slk0" meta l4proto 89 accept''

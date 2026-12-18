@@ -222,6 +222,13 @@ in
       peers
   );
 
+  # Use the same peers for BIRD, ingress filtering and deployment checks.
+  ibgpInputRules = lib.concatMapStrings
+    (host: ''
+      iifname "zt-slk0" ip6 saddr ${host.networks.slk-net.IPv6} ip6 daddr ${this.networks.slk-net.IPv6} tcp dport 179 accept
+    '')
+    (lib.attrValues ibgpPeers);
+
   ibgpNames = map ibgpName (builtins.attrNames ibgpPeers);
   ibgp_peers = lib.concatStrings (lib.mapAttrsToList
     (name: host: ''

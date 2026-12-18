@@ -97,9 +97,7 @@ in
       '';
     }
     (lib.mkIf this.networks.loki-net.enable {
-      extraInputRules = lib.optionalString (lokiNetPeers != { }) ''
-        ${lokiNetBgpRules}
-      '';
+      extraInputRules = lokiNetBgpRules + loki-net.ibgpInputRules;
       extraForwardRules = ''
         ip6 saddr 2a0e:aa07:e220::/44 accept
         ip6 daddr 2a0e:aa07:e220::/44 accept

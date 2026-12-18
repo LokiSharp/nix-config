@@ -56,6 +56,13 @@ let
   ];
 in
 {
+  storageAndAuditRules = lib.all (name: lib.hasInfix "alert: ${name}" nodeExporterRules) [
+    "HostAuditMetricsStale"
+    "HostAuditRecordsLost"
+    "HostAuditBacklogHigh"
+    "HostDataMountUnavailable"
+    "HostSustainedIOPressure"
+  ];
   nodeExporterRulesEnabled = lib.any
     (
       rule: lib.hasSuffix "node-exporter.yml" (toString rule)

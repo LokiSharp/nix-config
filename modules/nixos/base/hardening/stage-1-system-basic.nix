@@ -63,7 +63,41 @@ in
         "audit_backlog_limit=1024"
       ];
       environment.systemPackages = [ pkgs.audit ];
-      deployment.healthChecks.requiredUnits = [ "auditd" ];
+      deployment.healthChecks.requiredUnits = [ "auditd" "audit-metrics.timer" ];
+      systemd = {
+        timers.audit-metrics = {
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnBootSec = "1min";
+            OnUnitActiveSec = "1min";
+            AccuracySec = "10s";
+          };
+        };
+        services.audit-metrics = {
+          description = "Collect kernel audit counters for node_exporter";
+          after = [ "auditd.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            CapabilityBoundingSet = [ "CAP_AUDIT_CONTROL" ];
+            NoNewPrivileges = true;
+          };
+          script = ''
+            set -euo pipefail
+            cd /var/lib/prometheus-node-exporter/textfile
+            tmp=$(mktemp .audit.XXXXXXXX)
+            trap 'rm -f "$tmp"' EXIT
+            ${auditctl} -s | ${pkgs.gawk}/bin/awk '
+              /^(lost|backlog|backlog_limit) [0-9]+$/ {
+                print "host_audit_" $1, $2
+                count++
+              }
+              END { if (count != 3) exit 1 }
+            ' > "$tmp"
+            chmod 0644 "$tmp"
+            mv -fT "$tmp" audit.prom
+          '';
+        };
+      };
       systemd.services.audit-rules-local = {
         description = "Load local audit rules";
         wantedBy = [ "sysinit.target" ];

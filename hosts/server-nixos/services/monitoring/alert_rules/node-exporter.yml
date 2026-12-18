@@ -14,6 +14,57 @@ groups:
             Loki-Net connectivity may be interrupted.\n  VALUE = {{ $value }}\n  LABELS = {{
             $labels }}"
 
+      - alert: HostSustainedIOPressure
+        expr: >-
+          (rate(node_pressure_io_stalled_seconds_total[2m]) > 0.20)
+          * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Sustained I/O stalls on {{ $labels.nodename }}
+          description: All non-idle tasks were stalled on I/O for over 20% of the time.
+
+      - alert: HostAuditRecordsLost
+        expr: host_audit_lost > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: Audit records lost on {{ $labels.instance }}
+          description: "Kernel lost counter is {{ $value }}. Inspect auditd and I/O before resetting it."
+
+      - alert: HostAuditBacklogHigh
+        expr: host_audit_backlog / host_audit_backlog_limit > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Audit backlog above 80% on {{ $labels.instance }}
+          description: Audit events are accumulating faster than auditd can process them.
+
+      - alert: HostAuditMetricsStale
+        expr: >-
+          up{job=~"node-exporter-.+"} == 1 unless on(instance)
+          (time() - node_textfile_mtime_seconds{file=~"(.*/)?audit[.]prom"} < 300)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Audit metrics are missing or stale on {{ $labels.instance }}
+          description: Check audit-metrics.timer and audit-metrics.service.
+
+      - alert: HostDataMountUnavailable
+        expr: >-
+          node_uname_info{nodename=~"Server-NixOS|OVH-CA-EAST-BHS"}
+          unless on(instance)
+          (count by(instance) (node_filesystem_readonly{fstype="btrfs",mountpoint=~"/data/apps|/data/backups"} == 0) == 2)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Application or backup storage unavailable on {{ $labels.nodename }}
+          description: Check that /data/apps and /data/backups are mounted read-write as Btrfs.
+
       - alert: HostOutOfMemory
         expr:
           '(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100 < 10) * on(instance)

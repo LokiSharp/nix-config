@@ -520,3 +520,16 @@ just test
 
 先部署 Test 验证节点侧 exporter，再部署 `Server-NixOS` 使中心规则生效。完整发布顺序参见
 [金丝雀部署与健康检查](deployment-rollout.md)。
+
+## I/O、审计和应用盘
+
+- `HostSustainedIOPressure` 在两分钟平均 I/O 全阻塞比例超过 20% 且持续两分钟时告警。
+  对照 `/proc/pressure/io`、磁盘延迟和同期维护任务，避免仅依据 SSH 超时推断主机离线。
+- `audit-metrics.timer` 每分钟读取一次内核计数。`HostAuditRecordsLost` 表示累计丢失非零，
+  `HostAuditBacklogHigh` 表示积压连续五分钟超过上限的 80%。先记录原值和时间，再检查
+  `auditctl -s`、内核日志、auditd 和存储压力。采集和部署不会自动清零。
+- `HostAuditMetricsStale` 触发时检查 `audit-metrics.service` 和 node_exporter 的
+  `audit.prom` 文件时间。
+- `HostDataMountUnavailable` 检查 Server 和 OVH 的 `/data/apps` 与 `/data/backups`。
+  两者都应为可读写的 Btrfs 挂载点。应用初始化或备份服务失败由
+  `HostSystemdServiceCrashed` 报告。

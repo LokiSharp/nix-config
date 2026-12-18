@@ -1,5 +1,6 @@
 _:
 {
+  storageAndAuditRules = true;
   nodeExporterRulesEnabled = true;
   rebootRequiredRuleConfigured = true;
   rebootRequiredReasonConfigured = true;

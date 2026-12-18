@@ -29,6 +29,16 @@ MacbookAir 使用 Determinate Nix，由 nix-darwin 管理 `/etc/nix/nix.custom.c
 首次切换如遇已有自定义文件冲突，请先备份并将需要保留的设置合并到
 `modules/darwin/nix-core.nix`，避免丢失本机配置。
 
+## PostgreSQL 本机认证
+
+Server-NixOS 通过 Unix socket 和 `peer` 验证操作系统身份。root、postgres 和
+loki-sharp 可用 `psql -U postgres` 管理数据库。Gitea 使用同名数据库角色，
+监控服务使用独立的 `postgres-exporter` 角色，启动时由 PostgreSQL 授予 `pg_monitor`。
+本机 IPv4 和 IPv6 TCP 连接需要 SCRAM 密码，未使用的物理复制连接被拒绝。
+
+切换后检查 Gitea 的 `/api/healthz` 和本机 `http://127.0.0.1:9187/metrics`
+中的 `pg_up 1`。已建立的数据库连接不会因认证规则变化重新认证。
+
 ## Audit
 
 当前 audit 模型：
@@ -143,7 +153,7 @@ just smoke "-2 minutes"
 私有 `nix-secrets` 仓库的 `.sops.yaml` 按文件授权：保留个人管理身份
 `LokiSharp` 和 `recovery_key`，其他接收者只包含实际声明使用该文件的主机。
 
-- LUKS 解锁密钥、数据库、Grafana、Cloudflare 和服务端 TLS 私钥仅授权 Server。Factorio 的两份 RCON 密码仍按主机分开，VM 可以读取这两份。
+- LUKS 解锁密钥、Grafana、Cloudflare 和服务端 TLS 私钥仅授权 Server。Factorio 的两份 RCON 密码仍按主机分开，VM 可以读取这两份。
 - SMTP 授权 Server 和 OVH；代理凭据授权使用代理服务的 VPS。
 - WireGuard 和 BGP 文件按各节点的实际声明授权。
 - GPG 子密钥文件授权 MacbookAir；CA 私钥与已停用服务的归档文件仅保留管理和恢复身份。

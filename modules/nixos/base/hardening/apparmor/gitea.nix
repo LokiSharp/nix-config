@@ -37,7 +37,6 @@
         ${pkgs.gitea}/bin/.gitea-wrapped mrix,
 
         # Secrets
-        ${config.sops.secrets."gitea-db-password".path} r,
         ${config.sops.templates."gitea-mailer-env".path} r,
 
         # State and repositories

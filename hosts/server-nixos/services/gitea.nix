@@ -60,10 +60,8 @@
     };
     database = {
       type = "postgres";
-      host = "127.0.0.1";
-      port = 5432;
-      socket = null;
-      passwordFile = config.sops.secrets."gitea-db-password".path;
+      # PostgreSQL checks the gitea service UID through peer authentication.
+      socket = "/run/postgresql";
     };
   };
 

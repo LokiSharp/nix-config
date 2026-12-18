@@ -6,6 +6,7 @@
 }:
 let
   inherit (myvars) username;
+  exporter = "postgres-exporter";
 
   user = "postgres"; # postgresql's default system user
   package = pkgs.postgresql_18;
@@ -37,6 +38,17 @@ in
       "sub2api"
     ];
     ensureUsers = [
+      {
+        name = exporter;
+        ensureClauses = {
+          login = true;
+          superuser = false;
+          createdb = false;
+          createrole = false;
+          replication = false;
+          bypassrls = false;
+        };
+      }
       {
         name = "sub2api";
         ensureDBOwnership = true;
@@ -82,12 +94,11 @@ in
       huge_pages = "try";
     };
 
-    # allow root & myself can login via `psql -U postgres` without other aauthentication
+    # Keep local administration via peer authentication.
     identMap = ''
       # ArbitraryMapName systemUser DBUser
       superuser_map      root                postgres
       superuser_map      postgres            postgres
-      superuser_map      postgres-exporter   postgres
       superuser_map      ${username}         postgres
       # Let other names login as themselves
       superuser_map      /^(.*)$             \1
@@ -107,22 +118,27 @@ in
       host    all             sub2api         all                    reject
       host    sub2api         all             all                    reject
 
-      # IPv4 local connections:
-      host    all             all             127.0.0.1/32            trust
-      # IPv6 local connections:
-      host    all             all             ::1/128                 trust
-      # Allow replication connections from localhost, by a user with the
-      # replication privilege.
-      local   replication     all                                     trust
-      host    replication     all             127.0.0.1/32            trust
-      host    replication     all             ::1/128                 trust
+      # Physical replication is unused. Loopback TCP must authenticate too.
+      local   replication     all                                     reject
+      host    replication     all             all                     reject
+      host    all             all             127.0.0.1/32            scram-sha-256
+      host    all             all             ::1/128                 scram-sha-256
 
       # Other Remote Access - allow access only the database with the same name as the user
       host    sameuser        all             0.0.0.0/0               scram-sha-256
     '';
-    # initialScript =
-    #   pkgs.writeText "backend-initScript" ''
-    #   '';
+  };
+
+  # Apply membership after ensureUsers, including on existing clusters.
+  systemd.services = {
+    postgresql-setup.script = lib.mkAfter ''
+      psql -X -v ON_ERROR_STOP=1 -d postgres -c 'GRANT pg_monitor TO "${exporter}"'
+    '';
+
+    prometheus-postgres-exporter = {
+      requires = [ "postgresql-setup.service" ];
+      after = [ "postgresql-setup.service" ];
+    };
   };
 
   deployment.healthChecks.requiredUnits = [
@@ -134,8 +150,8 @@ in
     enable = true;
     listenAddress = "127.0.0.1";
     port = 9187;
-    user = "postgres-exporter";
-    group = "postgres-exporter";
-    dataSourceName = "user=postgres database=postgres host=/run/postgresql sslmode=verify-full";
+    user = exporter;
+    group = exporter;
+    dataSourceName = "user=${exporter} dbname=postgres host=/run/postgresql sslmode=disable";
   };
 }

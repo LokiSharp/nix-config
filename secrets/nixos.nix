@@ -152,17 +152,6 @@ in
       };
     })
 
-    (mkIf cfg.server.application.enable {
-      sops.secrets = {
-        "gitea-db-password" = {
-          sopsFile = "${mysecrets}/server/gitea-db-password.yaml";
-          key = "password";
-          mode = "0400";
-          owner = "gitea";
-        };
-      };
-    })
-
     (mkIf cfg.server.webserver.enable {
       sops.secrets = {
         "caddy-ecc-server.key" = {

@@ -9,6 +9,16 @@ let
   hasRule = rule: lib.any (line: builtins.match rule line != null) lines;
 in
 {
+  guardedBackup =
+    let
+      backup = config.systemd.services.postgresqlBackup;
+    in
+    backup.unitConfig.AssertPathIsMountPoint == "/data/backups"
+    && backup.unitConfig.RequiresMountsFor == [ "/data/backups" ]
+    && backup.serviceConfig.User == "postgres"
+    && backup.serviceConfig.UMask == "0077"
+    && config.systemd.timers.postgresqlBackup.timerConfig.Persistent
+    && builtins.elem "postgresqlBackup.timer" config.deployment.healthChecks.requiredUnits;
   noTrust = !lib.any (line: builtins.match ".*[[:space:]]trust([[:space:]].*)?" line != null) lines;
   socketPeer = hasRule "local +all +all +peer +map=superuser_map";
   loopbackScram = lib.all (addr: hasRule "host +all +all +${addr} +scram-sha-256") [

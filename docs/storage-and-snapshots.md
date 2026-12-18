@@ -300,3 +300,21 @@ just test
 
 - [btrbk 命令说明](https://digint.ch/btrbk/doc/btrbk.1.html)
 - [btrbk 配置与保留策略](https://digint.ch/btrbk/doc/btrbk.conf.5.html)
+
+## Server PostgreSQL 逻辑备份
+
+`postgresqlBackup.timer` 每天按服务器本地时间 03:30 运行，错过的任务在开机后补跑。
+只有 `/data/backups` 已挂载才会创建目录。服务以 postgres 身份运行 `pg_dumpall`，
+通过 zstd 校验后原子替换 `/data/backups/postgresql/cluster-<星期序号>.sql.zst`。
+星期一为 1，星期日为 7。当天重复运行会覆盖当天的文件。备份含角色口令哈希和业务数据，
+目录权限为 0700，文件为 0600。该子卷和应用数据共用加密盘，整盘损坏仍需异盘副本。
+
+检查 `systemctl status postgresqlBackup.timer` 和 `journalctl -u postgresqlBackup.service`。
+恢复演练应使用隔离的空白 PostgreSQL 18 实例，以源库中不存在的临时超级用户初始化，
+禁用 TCP 并指定独立的 Unix 套接字目录。只在该实例执行以下命令，确认数据库、角色和关键表后销毁演练环境。
+
+```bash
+set -euo pipefail
+zstd -t "${backup:?}"
+zstd -dc "$backup" | psql -X -h "${restore_socket:?}" -U "${restore_admin:?}" -d postgres -v ON_ERROR_STOP=1
+```

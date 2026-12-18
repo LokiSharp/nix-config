@@ -139,7 +139,8 @@ in
         "--memory=256m"
         "--cpus=1"
         "--pids-limit=128"
-        "--health-cmd=redis-cli ping"
+        # Redis can respond while replaying the AOF. Require both readiness signals.
+        "--health-cmd=redis-cli --raw ping | grep -qx PONG && redis-cli --raw info persistence | grep -q '^loading:0[[:space:]]*$'"
         "--health-interval=10s"
         "--health-timeout=5s"
         "--health-retries=5"
@@ -181,6 +182,9 @@ in
         LOG_FORMAT = "json";
         LOG_OUTPUT_TO_STDOUT = "true";
         LOG_OUTPUT_TO_FILE = "true";
+        SECURITY_URL_ALLOWLIST_ENABLED = "true";
+        SECURITY_URL_ALLOWLIST_ALLOW_PRIVATE_HOSTS = "false";
+        SECURITY_URL_ALLOWLIST_UPSTREAM_HOSTS = "api.openai.com,chatgpt.com,api.x.ai,cli-chat-proxy.grok.com";
         SECURITY_URL_ALLOWLIST_ALLOW_INSECURE_HTTP = "false";
       };
       volumes = [

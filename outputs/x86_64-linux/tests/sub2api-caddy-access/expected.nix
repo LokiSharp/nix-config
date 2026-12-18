@@ -28,6 +28,8 @@ _:
   dataDirIsPersistent = true;
   noNewPrivileges = true;
   isolatedNetwork = true;
+  upstreamPolicy = true;
+  redisReady = true;
   waitsForHealthyDeps = true;
   prepareIsOneshot = true;
   containersRequirePrepare = true;

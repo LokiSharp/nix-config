@@ -1,5 +1,6 @@
 _:
 {
+  guardedBackup = true;
   noTrust = true;
   socketPeer = true;
   loopbackScram = true;

@@ -76,6 +76,13 @@ in
   isolatedNetwork =
     builtins.elem "sub2api" app.networks
     && builtins.elem "sub2api" redis.networks;
+  upstreamPolicy =
+    appEnv.SECURITY_URL_ALLOWLIST_ENABLED == "true"
+    && appEnv.SECURITY_URL_ALLOWLIST_ALLOW_PRIVATE_HOSTS == "false"
+    && appEnv.SECURITY_URL_ALLOWLIST_ALLOW_INSECURE_HTTP == "false"
+    && lib.splitString "," appEnv.SECURITY_URL_ALLOWLIST_UPSTREAM_HOSTS
+    == [ "api.openai.com" "chatgpt.com" "api.x.ai" "cli-chat-proxy.grok.com" ];
+  redisReady = lib.hasInfix "grep -qx PONG &&" redisExtra && lib.hasInfix "^loading:0" redisExtra;
   waitsForHealthyDeps =
     (redis.podman.sdnotify or "") == "healthy"
     && builtins.elem "sub2api-db-setup.service" config.systemd.services.podman-sub2api.requires

@@ -174,3 +174,13 @@ just smoke
 ```
 
 如果远程部署影响 SSH，需要通过控制台或带外管理入口切换回上一个已知可用 generation。
+
+## 内部 BGP 与 Sub2API 上游
+
+iBGP 入站规则使用与 BIRD 相同的邻居清单，仅允许从 `zt-slk0` 进入、源为已声明邻居、
+目的为本机 SLK IPv6 的 TCP 179 流量。排查重连时同时检查两端的 `birdc show protocols`
+和 `ss -ton6`，已有连接可能在缺失新连接规则的情况下保持正常。
+
+Sub2API 在 Redis 返回 PONG 且持久化信息显示 `loading:0` 后启动。已启用 URL 白名单，
+限制为当前 OpenAI 和 Grok 上游，并禁用私有地址和不安全 HTTP。新增供应商或自定义转发地址前，
+先审查域名并更新 `hosts/server-nixos/services/sub2api.nix` 和对应回归测试。

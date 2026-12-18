@@ -13,13 +13,6 @@ let
   dataDir = "/data/apps/postgresql/${package.psqlSchema}";
 in
 {
-  # Create Directories
-  # https://www.freedesktop.org/software/systemd/man/latest/tmpfiles.d.html#Type
-  systemd.tmpfiles.rules = [
-    "d /data/apps/postgresql 0700 ${user} ${user}"
-    "d ${dataDir} 0700 ${user} ${user}"
-  ];
-
   # https://wiki.nixos.org/wiki/PostgreSQL
   # https://search.nixos.org/options?channel=unstable&query=services.postgresql.
   # https://www.postgresql.org/docs/
@@ -129,20 +122,67 @@ in
     '';
   };
 
-  # Apply membership after ensureUsers, including on existing clusters.
-  systemd.services = {
-    postgresql-setup.script = lib.mkAfter ''
-      psql -X -v ON_ERROR_STOP=1 -d postgres -c 'GRANT pg_monitor TO "${exporter}"'
-    '';
+  systemd = {
+    # Create Directories
+    # https://www.freedesktop.org/software/systemd/man/latest/tmpfiles.d.html#Type
+    tmpfiles.rules = [
+      "d /data/apps/postgresql 0700 ${user} ${user}"
+      "d ${dataDir} 0700 ${user} ${user}"
+    ];
 
-    prometheus-postgres-exporter = {
-      requires = [ "postgresql-setup.service" ];
-      after = [ "postgresql-setup.service" ];
+    # Apply membership after ensureUsers, including on existing clusters.
+    services = {
+      postgresql-setup.script = lib.mkAfter ''
+        psql -X -v ON_ERROR_STOP=1 -d postgres -c 'GRANT pg_monitor TO "${exporter}"'
+      '';
+
+      postgresqlBackup = {
+        description = "Back up the PostgreSQL cluster to the encrypted backup subvolume";
+        requires = [ "postgresql-setup.service" ];
+        after = [ "postgresql-setup.service" ];
+        unitConfig = {
+          RequiresMountsFor = [ "/data/backups" ];
+          AssertPathIsMountPoint = "/data/backups";
+        };
+        path = [ package pkgs.coreutils pkgs.zstd ];
+        serviceConfig = {
+          Type = "oneshot";
+          User = user;
+          UMask = "0077";
+          ExecStartPre = "+${pkgs.coreutils}/bin/install -d -o postgres -g postgres -m 0700 /data/backups/postgresql";
+          Nice = 10;
+        };
+        script = ''
+          set -euo pipefail
+          cd /data/backups/postgresql
+          tmp=$(mktemp .cluster.XXXXXXXX)
+          trap 'rm -f "$tmp"' EXIT
+          pg_dumpall --no-password --host=/run/postgresql | zstd -q -T1 -3 > "$tmp"
+          zstd -qt "$tmp"
+          # Replace only today's slot, keeping the previous week on failure.
+          mv -fT "$tmp" "cluster-$(date +%u).sql.zst"
+        '';
+      };
+
+      prometheus-postgres-exporter = {
+        requires = [ "postgresql-setup.service" ];
+        after = [ "postgresql-setup.service" ];
+      };
     };
+
+    timers.postgresqlBackup = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 03:30:00";
+        Persistent = true;
+      };
+    };
+
   };
 
   deployment.healthChecks.requiredUnits = [
     "postgresql"
+    "postgresqlBackup.timer"
     "prometheus-postgres-exporter"
   ];
 

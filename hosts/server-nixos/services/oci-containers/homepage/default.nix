@@ -13,11 +13,10 @@ in
     isSystemUser = true;
   };
 
-  # Install the homepage-dashboard configuration files
-  system.activationScripts.installHomepageDashboardConfig = ''
+  # Sync only after the application disk is mounted.
+  systemd.services.podman-homepage.preStart = ''
     mkdir -p ${configDir}
-    ${pkgs.rsync}/bin/rsync -avz --chmod=D2755,F644 ${./config}/ ${configDir}/
-    chown -R ${user}:${user} ${configDir}
+    ${pkgs.rsync}/bin/rsync -a --chown=${user}:${user} --chmod=D2755,F644 ${./config}/ ${configDir}/
   '';
 
   # https://github.com/NixOS/nixpkgs/blob/nixos-24.11/nixos/modules/virtualisation/oci-containers.nix

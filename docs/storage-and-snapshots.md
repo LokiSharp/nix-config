@@ -14,7 +14,7 @@
 | `Server-NixOS`、`OVH-CA-EAST-BHS` | `/data/apps` | `/data/apps-snapshots` | `apps` |
 
 应用状态默认放在 `/data/apps/<服务名>`。`Server-NixOS` 当前按此存放 Caddy、Gitea、Grafana、
-PostgreSQL、Homepage、VictoriaMetrics、Sub2API。
+PostgreSQL、Homepage、VictoriaMetrics、Sub2API 和 Factorio。
 `OVH-CA-EAST-BHS` 使用同样的 `/data/apps`、`/data/apps-snapshots`、`/data/fileshare`
 和 `/data/backups` 布局，但尚未部署应用。只有模块强制要求 `/var/lib`，或数据必须跟
 系统盘一起持久化时才例外。
@@ -25,6 +25,25 @@ RAID1，与 `/persistent`、`/nix` 共享同一 Btrfs 池。Server 额外还有�
 
 `MacbookAir` 不使用这套 NixOS Btrfs 策略。`/nix`、`/tmp`、`/swap`、
 `/data/fileshare` 和 `/data/backups` 当前不在快照范围内。
+
+### Server 应用启动顺序
+
+`/data/apps` 保留 `nofail`。挂载失败时，系统可以继续启动，依赖该盘的应用会停止启动，
+部署健康检查会报告失败。设备超时仍可能延长启动时间。
+
+`app-storage-setup.service` 等待挂载并检查挂载点，再用 `systemd-tmpfiles` 执行
+`/etc/app-storage.conf` 中的规则。全局 tmpfiles 跳过这批规则。Homepage 每次启动前
+同步仓库配置，同名文件会被覆盖，额外文件保留。
+
+新增数据盘应用时，在 `hosts/server-nixos/services/app-storage.nix` 的 `consumers`
+中登记服务，并更新 `app-storage` 测试。用 `systemd.tmpfiles.rules` 声明目录，
+避免在系统激活阶段创建数据盘上的用户主目录或写入配置。
+
+排查时先用 `findmnt --mountpoint /data/apps` 确认挂载，再查看
+`journalctl -b -u data-apps.mount -u app-storage-setup.service`。恢复挂载后，
+重新启动初始化服务及此前启动失败的应用。
+
+### 快照的限制
 
 快照与来源共享同一文件系统和物理设备，因此它可以防止误删、错误配置和部分软件升级
 造成的数据损坏，但不能防止：

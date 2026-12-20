@@ -157,7 +157,6 @@ in
       # Do not export aggregate route to iBGP (only specific subnets)
       if net = LOKI_NET_OWN_NET_IPv6 then reject;
       if net ~ LOKI_NET_OWN_NET_SET_IPv6 then accept;
-      if !is_bogon_prefix() || !is_bogon_asn() then accept;
       reject;
     };
   '';

@@ -389,6 +389,18 @@ in
           touch $out
         '';
 
+      loki-net-ibgp-export =
+        let
+          config = nixosConfigurations.MoeDove-TPE.config.services.bird.config;
+          rendered = pkgs.writeText "bird.conf" config;
+        in
+        pkgs.runCommand "loki-net-ibgp-export"
+          { nativeBuildInputs = [ pkgs.bird3 ]; }
+          ''
+            bash ${self}/tests/loki-net-ibgp-export.sh ${rendered}
+            touch $out
+          '';
+
       deployment-rollout = pkgs.runCommand "deployment-rollout"
         {
           nativeBuildInputs = [ pkgs.nushell ];

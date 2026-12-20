@@ -25,7 +25,9 @@ lib.genAttrs publicHostNames (
     sshPort = builtins.toString host.sshPort;
     afterInputChain = builtins.elemAt (lib.splitString "chain input {" nftRuleset) 1;
     inputChain = builtins.elemAt (lib.splitString "# Allow all outgoing connections." afterInputChain) 0;
-    sshPortParts = lib.splitString sshPort inputChain;
+    allowedPorts = lib.concatStringsSep ", " (map toString config.networking.firewall.allowedTCPPorts);
+    tcpRule = "tcp dport { ${allowedPorts} } accept";
+    tcpRuleParts = lib.splitString tcpRule inputChain;
     colmenaConfig = outputs.colmena.${name} { inherit name; };
     healthMetadata = inputs.self.deploymentHostMetadata.${name};
   in
@@ -38,12 +40,12 @@ lib.genAttrs publicHostNames (
     nftablesEnabled = config.networking.nftables.enable;
     firewallAllowsConfiguredSshPort =
       builtins.elem host.sshPort config.networking.firewall.allowedTCPPorts
-      && lib.hasInfix sshPort inputChain;
+      && lib.hasInfix tcpRule inputChain;
     firewallRuleUnique =
       !(lib.hasInfix "tcp dport ${sshPort} accept" inputChain)
       && lib.length (lib.filter (port: port == host.sshPort) config.networking.firewall.allowedTCPPorts) == 1;
     firewallRuleBeforeFinalDrop =
-      lib.length sshPortParts == 2
-      && lib.hasInfix "counter drop" (builtins.elemAt sshPortParts 1);
+      lib.length tcpRuleParts == 2
+      && lib.hasInfix "counter drop" (builtins.elemAt tcpRuleParts 1);
   }
 )

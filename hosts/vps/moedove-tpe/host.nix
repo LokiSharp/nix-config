@@ -23,6 +23,7 @@ _: {
       IPv6 = "fd6a:11d4:cacb::6";
     };
     loki-net = {
+      role = "edge";
       enable = true;
     };
   };

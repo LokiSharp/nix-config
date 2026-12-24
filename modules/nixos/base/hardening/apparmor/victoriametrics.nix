@@ -48,12 +48,13 @@
         /proc/sys/net/core/somaxconn r,
         ${mylib.apparmor.goRuntimeProcfs "victoriametrics"}
         # Read process metrics under this service's dedicated DynamicUser.
-        owner /proc/[0-9]*/stat r,
+        owner /proc/[0-9]*/{stat,io,limits} r,
         owner /proc/[0-9]*/fd/ r,
 
         # Cgroups
         ${mylib.apparmor.cgroupLimits "victoriametrics"}
         /sys/fs/cgroup/system.slice/victoriametrics.service/memory.max r,
+        /sys/fs/cgroup/system.slice/victoriametrics.service/cpu.stat r,
         /sys/fs/cgroup/system.slice/victoriametrics.service/cpu.pressure r,
         /sys/fs/cgroup/system.slice/victoriametrics.service/io.pressure r,
         /sys/fs/cgroup/system.slice/victoriametrics.service/memory.pressure r,

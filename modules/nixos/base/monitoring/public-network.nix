@@ -6,6 +6,9 @@ let
   podmanEnabled = config.virtualisation.podman.enable or false;
 
   wakeAccounting = pkgs.writeShellScript "public-network-accounting-wake" ''
+    # During a switch the collector starts after nftables and initializes
+    # its own counters. Only signal an already running collector on reload.
+    ${pkgs.systemd}/bin/systemctl is-active --quiet public-network-accounting.service || exit 0
     # nft -f has already replaced inet filter. Wake the collector now so
     # the wiped counters and rules are rebuilt before the next 30s sleep.
     ${pkgs.systemd}/bin/systemctl kill --kill-who=main -s SIGUSR1 public-network-accounting.service || true

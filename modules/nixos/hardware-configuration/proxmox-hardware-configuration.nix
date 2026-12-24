@@ -7,6 +7,9 @@
     ];
 
   # Use the EFI boot loader.
+  # systemd-boot keeps its random seed on the FAT system partition.
+  fileSystems."/boot".options = [ "fmask=0177" "dmask=0077" ];
+
   boot = {
     loader = {
       efi = {

@@ -15,20 +15,6 @@ _:
         peerIPv6LinkLocal = "fe80::3088:190";
       };
     };
-    kioubit = {
-      remoteASN = 4242423914;
-      tunnel = {
-        type = "wireguard";
-        localPort = 23914;
-        remoteAddress = "sg1.g-load.eu";
-        remotePort = 23888;
-        wireguardPubkey = "jLVjxykR8WSveNIJV1Of6utpp0fwANu3jgWmLnkFkWw=";
-      };
-      addressing = {
-        peerIPv4 = "172.20.53.106";
-        peerIPv6LinkLocal = "fe80::ade0";
-      };
-    };
     chimon = {
       remoteASN = 4242423868;
       tunnel = {

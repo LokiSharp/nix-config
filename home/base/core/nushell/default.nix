@@ -6,13 +6,11 @@
 
     extraConfig = ''
       $env.PATH = ([
-        "${config.home.homeDirectory}/.local/lib/fhs-bin"
-        "${config.home.homeDirectory}/.grok/bin"
+        ${builtins.toJSON config.home.sessionPath}
+        ($env.PATH | split row (char esep))
         "${config.home.homeDirectory}/bin"
         "${config.home.homeDirectory}/.local/bin"
-
-        ($env.PATH | split row (char esep))
-      ] | flatten)
+      ] | flatten | uniq)
     '';
   };
 }

@@ -60,11 +60,13 @@ in
     && lib.hasInfix "10.89.0.250/32" postgres.authentication
     && lib.hasInfix "ip saddr 10.89.0.250 ip daddr 10.89.0.1 tcp dport" config.networking.nftables.extraInputRules;
   redisIsInternal = (appEnv.REDIS_HOST or "") == "sub2api-redis";
-  imagePinnedNotLatest =
-    lib.hasInfix "wei-shaw/sub2api:0.2.27" app.image
-    && !(lib.hasSuffix ":latest" app.image);
-  appImageFromGhcr = lib.hasPrefix "ghcr.io/wei-shaw/sub2api:" app.image;
-  redisUsesDaocloudMirror = lib.hasPrefix "m.daocloud.io/docker.io/library/redis:" redis.image;
+  allImagesPinnedByDigest = lib.all
+    (container: builtins.match "[^@]+@sha256:[0-9a-f]{64}" container.image != null)
+    (builtins.attrValues config.virtualisation.oci-containers.containers);
+  appImageFromGhcr = lib.hasPrefix "ghcr.io/wei-shaw/sub2api@" app.image;
+  redisUsesDaocloudMirror = lib.hasPrefix "m.daocloud.io/docker.io/library/redis@" redis.image;
+  homepageImageFromGhcr = lib.hasPrefix "ghcr.io/gethomepage/homepage@"
+    config.virtualisation.oci-containers.containers.homepage.image;
   appDropsCapabilities = lib.hasInfix "--cap-drop=ALL" appExtra;
   appKeepsSandboxSetuid =
     lib.hasInfix "--cap-add=SETUID" appExtra && lib.hasInfix "--cap-add=SETGID" appExtra;

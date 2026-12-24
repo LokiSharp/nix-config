@@ -19,9 +19,10 @@ _:
   databaseIsDedicated = true;
   databaseUsesRestrictedBridge = true;
   redisIsInternal = true;
-  imagePinnedNotLatest = true;
+  allImagesPinnedByDigest = true;
   appImageFromGhcr = true;
   redisUsesDaocloudMirror = true;
+  homepageImageFromGhcr = true;
   appDropsCapabilities = true;
   appKeepsSandboxSetuid = true;
   redisDropsCapabilities = true;

@@ -109,9 +109,6 @@
         ".opencode"
         ".local/lib/fhs-bin"
 
-        # token tracker
-        ".tokentracker"
-
         # rust
         ".rustup"
         ".cargo"

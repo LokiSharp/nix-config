@@ -1,31 +1,35 @@
-{ pkgs-unstable, ... }:
+{ config
+, pkgs-stable
+, pkgs-unstable
+, ...
+}:
 let
   herdr-core = pkgs-unstable.callPackage ./herdr-core.nix { };
 in
 {
-  imports = [ ../../home/base/token-tracker.nix ];
-
-  # Prefer managed binaries so their own updaters can ship releases newer
-  # than the versions currently available in nixpkgs.
-  home.sessionPath = [
-    "$HOME/.local/lib/fhs-bin"
-    "$HOME/.grok/bin"
-    "$HOME/.agy/bin"
-    "$HOME/.codex/bin"
-    "$HOME/.opencode/bin"
-    "$HOME/.pi/agent/bin"
-    "$HOME/.local/share/claude/bin"
+  # Native installers update these persistent directories. Prefer their
+  # launchers over the stable fallback packages, including in new shells.
+  home.sessionPath = map (dir: "${config.home.homeDirectory}/${dir}") [
+    ".local/lib/fhs-bin" # steam-run launchers must precede .opencode/bin
+    ".grok/bin"
+    ".agy/bin"
+    ".codex/bin"
+    ".opencode/bin"
+    ".pi/agent/bin"
+    ".local/share/claude/bin"
+    ".local/bin" # Claude Code's native installer
   ];
 
   home.packages = [
-    pkgs-unstable.antigravity-cli
-    pkgs-unstable.claude-code
-    pkgs-unstable.codex
-    pkgs-unstable.grok-build
+    pkgs-stable.antigravity-cli
+    pkgs-stable.claude-code
+    pkgs-stable.codex
+    pkgs-stable.grok-build
+    pkgs-stable.opencode
+    pkgs-stable.pi-coding-agent
+
     pkgs-unstable.herdr
     herdr-core
-    pkgs-unstable.opencode
-    pkgs-unstable.pi-coding-agent
   ];
 
   modules.desktop.hyprland = {

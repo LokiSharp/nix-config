@@ -156,3 +156,55 @@ for output in [
     assert (not ((bird-problems $protocols $output).errors | is-empty)) "missing or unhealthy BIRD protocols accepted"
 }
 assert (not ((bird-problems [] $healthy).errors | is-empty)) "empty BIRD inventory accepted"
+
+# A new system closure alone never implies a reboot. Use separate bootspecs
+# for what actually booted, what was deployed and what will be deployed.
+def boot-response [booted: record, active: record]: nothing -> record {
+    let specs = ([$booted $active] | each {|spec| {"org.nixos.bootspec.v1": $spec} } | to json)
+    {stdout: $"Test-NixOS\n6.18.66\n($specs)", stderr: "", exit_code: 0}
+}
+
+let original = {
+    kernel: "/nix/store/old-linux/bzImage"
+    kernelParams: ["audit=1" "root=fstab"]
+    initrd: "/nix/store/old-initrd/initrd"
+}
+let baseline = {name: Test-NixOS, boot: ($original | insert version "6.18.66")}
+let response = (boot-response $original ($original | insert toplevel "/nix/store/updated-userspace"))
+let same = (reboot-impact $baseline $response)
+assert ($same.reasons | is-empty) "userspace-only change requires reboot"
+let never_prompt = {|| error make {msg: "unexpected confirmation"} }
+assert (approve-reboot-plan [$same] $never_prompt) "unchanged system blocked"
+
+let upgrade = ($baseline | update boot.version "6.18.70" | update boot.kernel "/nix/store/new-linux/bzImage" | update boot.initrd "/nix/store/new-initrd/initrd")
+let new = (reboot-impact $upgrade $response)
+assert ($new.reasons == ["内核版本" "initrd"] and not $new.pending) "missed new kernel and initrd"
+assert (not (approve-reboot-plan [$same $new] {|| false })) "declined upgrade was approved"
+assert (approve-reboot-plan [$new] {|| true }) "confirmed upgrade was blocked"
+
+let scheduled = (boot-response $original $upgrade.boot)
+let pending = (reboot-impact $upgrade $scheduled)
+assert ($pending.pending and $pending.reasons == $new.reasons) "pending reboot presented as new"
+assert (approve-reboot-plan [$pending] $never_prompt) "existing pending reboot blocked unrelated rollout"
+assert ((reboot-impact $baseline $scheduled).reasons | is-empty) "rollback to running kernel requires reboot"
+
+for change in [
+    {field: kernel, value: "/nix/store/rebuilt-linux/bzImage", reason: "同版本内核构建"}
+    {field: kernelParams, value: ["root=fstab" "audit=1"], reason: "内核启动参数"}
+    {field: initrd, value: "/nix/store/new-initrd/initrd", reason: "initrd"}
+] {
+    let host = ($baseline | update boot ($baseline.boot | update $change.field $change.value))
+    assert ((reboot-impact $host $response).reasons == [$change.reason]) $"missed ($change.field) change"
+}
+
+for bad in [
+    {exit_code: 255, stdout: "", stderr: "SSH unavailable"}
+    ($response | update stdout "Test-NixOS\n6.18.66\ninvalid")
+    ($response | update stdout { str replace "Test-NixOS" "Other" })
+    (boot-response ($original | reject initrd) $original)
+    (boot-response $original ($original | update kernelParams null))
+] {
+    let results = (reboot-plan [$baseline] {|_, _| $bad })
+    assert (($results | length) == 1 and ($results.0.problem? != null)) "failed probe omitted from plan"
+    assert (not (approve-reboot-plan [$new $results.0] $never_prompt)) "failed probe allowed deployment"
+}

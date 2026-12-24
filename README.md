@@ -103,15 +103,18 @@ just deploy-health
 
 ## 部署
 
-日常发布使用金丝雀流程：
+可先用 `just deploy-plan` 只读预览全部节点的重启需求，也可以指定节点。
+日常发布使用金丝雀流程。
 
 ```console
+just deploy-plan Test-NixOS VM-NixOS
 just deploy-test
 just deploy-all
 ```
 
-`deploy-all` 会先检查 flake、部署并验证 `Test-NixOS`，只有 Test 完全通过后才部署其余
-节点，最后执行全节点健康检查。部署要求 Git 工作区干净。
+`deploy-all` 在切换 Test 前汇总全网的内核、启动参数和 initrd 变化。
+本次变更需要重启时会暂停确认，默认取消。确认后只部署，重启时间另行安排。
+只有 Test 完全通过后才部署其余节点，最后执行全节点健康检查。部署要求 Git 工作区干净。
 
 单节点调试命令可以通过 `just --list` 查看；正式全量发布优先使用 `deploy-all`，避免绕过
 Test 金丝雀。

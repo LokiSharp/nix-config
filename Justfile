@@ -78,6 +78,15 @@ deploy-health *hosts:
   use {{utils_nu}} *;
   deployment-health {{hosts}}
 
+# Preview reboot requirements without applying changes (all nodes or selected names)
+[linux]
+[group('deployment')]
+[positional-arguments]
+deploy-plan *hosts:
+  #!/usr/bin/env nu
+  use {{utils_nu}} *;
+  def main [...hosts: string] { deployment-plan ...$hosts }
+
 # Check the flake, deploy Test-NixOS, and stop if its canary checks fail
 [linux]
 [group('deployment')]
@@ -234,7 +243,7 @@ reset-launchpad:
 [linux]
 [group('homelab')]
 VM-NixOS:
-  colmena apply --on '@VM-NixOS' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'VM-NixOS'
 
 [linux]
 [group('homelab')]
@@ -246,7 +255,7 @@ VM-NixOS-local mode="default":
 [linux]
 [group('homelab')]
 Server-NixOS:
-  colmena apply --on '@Server-NixOS' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'Server-NixOS'
 
 [linux]
 [group('homelab')]
@@ -258,7 +267,7 @@ Server-NixOS-local mode="default":
 [linux]
 [group('homelab')]
 Test-NixOS:
-  colmena apply --on '@Test-NixOS' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'Test-NixOS'
 
 [linux]
 [group('homelab')]
@@ -276,17 +285,17 @@ Test-NixOS-local mode="default":
 [linux]
 [group('vps')]
 NodeSet-DN42:
-  colmena apply --on '@net:dn42' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'net:dn42'
 
 [linux]
 [group('vps')]
 NodeSet-LOKI-NET:
-  colmena apply --on '@net:loki-net' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'net:loki-net'
 
 [linux]
 [group('vps')]
 RackNerd-US-NY:
-  colmena apply --on '@RackNerd-US-NY' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'RackNerd-US-NY'
 
 [linux]
 [group('vps')]
@@ -298,7 +307,7 @@ RackNerd-US-NY-local mode="default":
 [linux]
 [group('vps')]
 RackNerd-US-SJ:
-  colmena apply --on '@RackNerd-US-SJ' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'RackNerd-US-SJ'
 
 [linux]
 [group('vps')]
@@ -310,7 +319,7 @@ RackNerd-US-SJ-local mode="default":
 [linux]
 [group('vps')]
 Vultr-JP:
-  colmena apply --on '@Vultr-JP' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'Vultr-JP'
 
 [linux]
 [group('vps')]
@@ -322,7 +331,7 @@ Vultr-JP-local mode="default":
 [linux]
 [group('vps')]
 Lycheen-US-SLC:
-  colmena apply --on '@Lycheen-US-SLC' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'Lycheen-US-SLC'
 
 [linux]
 [group('vps')]
@@ -334,7 +343,7 @@ Lycheen-US-SLC-local mode="default":
 [linux]
 [group('vps')]
 MoeDove-TPE:
-  colmena apply --on '@MoeDove-TPE' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'MoeDove-TPE'
 
 [linux]
 [group('vps')]
@@ -346,7 +355,7 @@ MoeDove-TPE-local mode="default":
 [linux]
 [group('vps')]
 OVH-CA-EAST-BHS:
-  colmena apply --on '@OVH-CA-EAST-BHS' --verbose --show-trace
+  use {{utils_nu}} *; deployment-tag 'OVH-CA-EAST-BHS'
 
 [linux]
 [group('vps')]

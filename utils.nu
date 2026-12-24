@@ -8,19 +8,6 @@ def systemd-unit-name [unit: string]: nothing -> string {
     }
 }
 
-export def nixos-switch [
-    name: string
-    mode: string
-]: nothing -> string {
-    if "debug" == $mode {
-        # show details via nix-output-monitor
-        nom build $".#nixosConfigurations.($name).config.system.build.toplevel" --show-trace --verbose
-        nixos-rebuild switch --sudo --flake $".#($name)" --show-trace --verbose
-    } else {
-        nixos-rebuild switch --sudo --flake $".#($name)"
-    }
-}
-
 export def nixos-smoke [
     --since: string = "-5 minutes"
 ]: nothing -> nothing {
@@ -371,7 +358,32 @@ export def deployment-health-root [
     }
 }
 
-def deployment-inventory []: nothing -> list<record<name: string>> {
+# Match NixOS's org.nixos.bootspec.v1 without building a system closure.
+const boot_target = 'c: {
+    version = c.boot.kernelPackages.kernel.modDirVersion;
+    kernel = "${c.boot.kernelPackages.kernel}/${c.system.boot.loader.kernelFile}";
+    kernelParams = c.boot.kernelParams;
+    initrd = "${c.system.build.initialRamdisk}/${c.system.boot.loader.initrdFile}";
+}'
+
+def colmena-targets [--boot]: nothing -> record {
+    # Keep ordinary health checks independent of the prospective kernel.
+    let target = if $boot { $boot_target } else { "_: null" }
+    let expression = ('{ nodes, lib, ... }: lib.mapAttrs (name: node: {
+        inherit name;
+        inherit (node.config.deployment) targetHost targetPort targetUser tags;
+        boot = (' + $target + ') node.config;
+    }) nodes')
+    let result = (colmena eval --impure -E $expression --show-trace | complete)
+    if $result.exit_code != 0 {
+        print -e "[FAIL] failed to evaluate Colmena targets"
+        print -e ($result.stderr | str trim)
+        exit 1
+    }
+    $result.stdout | from json
+}
+
+def deployment-inventory [--boot]: nothing -> list<record<name: string>> {
     # Catch an unprovisioned deployment client before applying the canary.
     for file in [/etc/ssh/healthcheck.conf /run/secrets/healthcheck-ssh] {
         if not ($file | path exists) {
@@ -387,28 +399,13 @@ def deployment-inventory []: nothing -> list<record<name: string>> {
         exit 1
     }
 
-    let colmena_expression = '{ nodes, lib, ... }: lib.mapAttrs (_: node: { targetHost = node.config.deployment.targetHost; targetPort = node.config.deployment.targetPort; targetUser = node.config.deployment.targetUser; }) nodes'
-    # Health checks are read-only and should also work while deployment helpers
-    # themselves are being edited in a dirty worktree.
-    let targets_result = (colmena eval --impure -E $colmena_expression --show-trace | complete)
-    if $targets_result.exit_code != 0 {
-        print -e "[FAIL] failed to evaluate Colmena SSH targets"
-        print -e ($targets_result.stderr | str trim)
-        exit 1
-    }
-
     let metadata = ($metadata_result.stdout | from json)
-    let targets = ($targets_result.stdout | from json)
+    let targets = (colmena-targets --boot=$boot)
 
     $metadata
     | transpose name metadata
     | each {|item|
-        let target = ($targets | get $item.name)
-        $item.metadata | merge {
-            targetHost: $target.targetHost
-            targetPort: $target.targetPort
-            targetUser: $target.targetUser
-        }
+        $item.metadata | merge ($targets | get $item.name)
     }
     | sort-by name
 }
@@ -492,6 +489,156 @@ def ssh-command [
 ]: nothing -> record<stdout: string, stderr: string, exit_code: int> {
     ssh-command-with $host $command {|arguments|
         ^ssh ...$arguments | complete
+    }
+}
+
+# Both files are readable by the unprivileged health account. Send one snapshot
+# per node, without requiring jq, a new remote helper or elevated privileges.
+const boot_probe = 'hostname && uname -r && printf "[" && cat /run/booted-system/boot.json && printf "," && cat /run/current-system/boot.json && printf "]"'
+
+def boot-fields [spec: record]: nothing -> record {
+    let fields = ($spec | select kernel kernelParams initrd)
+    if (
+        ($fields.kernel !~ '^/nix/store/[^/]+/.+')
+        or ($fields.initrd !~ '^/nix/store/[^/]+/.+')
+        or (($fields.kernelParams | describe) not-in ["list<string>" "list<any>"])
+        or ($fields.kernelParams | any {|p| ($p | describe) != "string" })
+    ) {
+        error make {msg: "invalid boot specification"}
+    }
+    $fields
+}
+
+def reboot-impact [host: record, probe: record]: nothing -> record {
+    if $probe.exit_code != 0 {
+        error make {msg: $"无法读取启动配置 (($probe.stderr | str trim))"}
+    }
+    let lines = ($probe.stdout | lines)
+    if ($lines.0 != $host.name) or ($lines.1 | is-empty) or ($host.boot.version | is-empty) {
+        error make {msg: "主机名不匹配或缺少运行中的内核版本"}
+    }
+    let specs = ($lines | skip 2 | str join (char nl) | from json)
+    let booted = (boot-fields ($specs.0 | get "org.nixos.bootspec.v1"))
+    let current = (boot-fields ($specs.1 | get "org.nixos.bootspec.v1"))
+    let target = (boot-fields $host.boot)
+    let reasons = [
+        (if $lines.1 != $host.boot.version { "内核版本" } else if $booted.kernel != $target.kernel { "同版本内核构建" })
+        (if $booted.kernelParams != $target.kernelParams { "内核启动参数" })
+        (if $booted.initrd != $target.initrd { "initrd" })
+    ] | compact
+    {
+        name: $host.name
+        running: $lines.1
+        target: $host.boot.version
+        reasons: $reasons
+        pending: ($current == $target and not ($reasons | is-empty))
+    }
+}
+
+def reboot-plan [hosts: list<record>, probe: closure]: nothing -> list<record> {
+    print -e $"[INFO] 正在检查 ($hosts | length) 台主机的重启需求…"
+    $hosts | par-each --threads 4 {|host|
+        try {
+            reboot-impact $host (do $probe $host $boot_probe)
+        } catch {|e|
+            {name: $host.name, problem: $e.msg}
+        }
+    } | sort-by name
+}
+
+def show-reboot-plan [plan: list<record>]: nothing -> record {
+    let unknown = ($plan | where {|row| $row.problem? != null })
+    let affected = ($plan | where {|row| not ($row.reasons? | is-empty) })
+    let pending = ($affected | where {|row| $row.pending } | length)
+    let changed = (($affected | length) - $pending)
+    for row in $unknown {
+        print -e $"[FAIL] ($row.name) 无法判断重启需求。($row.problem)"
+    }
+    if not ($affected | is-empty) {
+        print -e $"[WARN] 部署后需要重启 ($affected | length)/($plan | length) 台，其中本次变更 ($changed) 台，已有待重启 ($pending) 台。"
+        for row in $affected {
+            let kind = if $row.pending { "已有待重启" } else { "本次变更" }
+            print -e $"  [($kind)] ($row.name)  ($row.running) → ($row.target)  ·  ($row.reasons | str join '、')"
+        }
+        print -e "[INFO] 部署不会自动重启。新启动配置将在下次重启后生效。"
+    } else if ($unknown | is-empty) {
+        print -e $"[PASS] ($plan | length) 台主机部署后均无需重启。"
+    }
+    {unknown: ($unknown | length), changed: $changed, pending: $pending}
+}
+
+def health-boot-plan [hosts: list<record>]: nothing -> list<record> {
+    reboot-plan $hosts {|host, command| ssh-command $host $command }
+}
+
+def approve-reboot-plan [plan: list<record>, confirm: closure]: nothing -> bool {
+    let summary = (show-reboot-plan $plan)
+    if $summary.unknown > 0 {
+        return false
+    }
+    if $summary.changed == 0 {
+        return true
+    }
+    do $confirm
+}
+
+def check-reboot-plan [plan: list<record>]: nothing -> nothing {
+    let approved = (approve-reboot-plan $plan {||
+        if ($env.NIX_REBOOT_ACK? == "1") {
+            print -e "[INFO] 已确认部署后的重启需求。"
+            return true
+        }
+        if not (is-terminal --stdin) {
+            print -e "[INFO] 非交互运行。确认后可在本次部署命令前加 NIX_REBOOT_ACK=1。"
+            return false
+        }
+        let answer = (input "确认继续部署，稍后自行安排重启？[y/N] ")
+        ($answer | str trim | str lowercase) in [y yes]
+    })
+    if not $approved {
+        print -e "[STOP] 部署已停止，没有切换任何节点。"
+        exit 1
+    }
+}
+
+export def deployment-plan [...hosts: string]: nothing -> nothing {
+    let selected = (select-deployment-hosts (deployment-inventory --boot) $hosts)
+    let summary = (show-reboot-plan (health-boot-plan $selected))
+    if $summary.unknown > 0 { exit 1 }
+}
+
+# The direct Colmena recipes also serve as the bootstrap path before a
+# healthcheck key is installed. Use their existing deployment SSH identity.
+export def deployment-tag [tag: string]: nothing -> nothing {
+    let targets = (colmena-targets --boot | values | where {|host| $tag in $host.tags })
+    if ($targets | is-empty) {
+        error make {msg: $"No Colmena targets for @($tag)"}
+    }
+    let plan = (reboot-plan $targets {|host, command|
+        ^ssh -o BatchMode=yes -o ConnectTimeout=12 -p $host.targetPort $"($host.targetUser)@($host.targetHost)" $command | complete
+    })
+    check-reboot-plan $plan
+    let names = ($targets | get name | str join ",")
+    ^colmena apply --on $names --verbose --show-trace
+    if $env.LAST_EXIT_CODE != 0 { exit $env.LAST_EXIT_CODE }
+}
+
+export def nixos-switch [
+    name: string
+    mode: string
+]: nothing -> nothing {
+    let result = (nix eval --json $".#nixosConfigurations.($name).config" --apply $boot_target | complete)
+    if $result.exit_code != 0 {
+        print -e $result.stderr
+        exit $result.exit_code
+    }
+    let host = {name: $name, boot: ($result.stdout | from json)}
+    check-reboot-plan (reboot-plan [$host] {|_, command| ^sh -c $command | complete })
+    if "debug" == $mode {
+        nom build $".#nixosConfigurations.($name).config.system.build.toplevel" --show-trace --verbose
+        nixos-rebuild switch --sudo --flake $".#($name)" --show-trace --verbose
+    } else {
+        nixos-rebuild switch --sudo --flake $".#($name)"
     }
 }
 
@@ -932,8 +1079,9 @@ export def deployment-test [
         run-deployment-preflight
     }
 
-    let inventory = (deployment-inventory)
+    let inventory = (deployment-inventory --boot)
     let selected = (select-deployment-hosts $inventory ["Test-NixOS"])
+    check-reboot-plan (health-boot-plan $selected)
     let apply_exit_code = (apply-colmena-hosts $selected $parallel)
     if $apply_exit_code != 0 {
         exit $apply_exit_code
@@ -955,7 +1103,8 @@ export def deployment-rollout [
         run-deployment-preflight
     }
 
-    let inventory = (deployment-inventory)
+    let inventory = (deployment-inventory --boot)
+    check-reboot-plan (health-boot-plan $inventory)
     let exit_code = (deployment-rollout-with $inventory $parallel $since {|hosts, limit|
         apply-colmena-hosts $hosts $limit
     } {|_, selected, health_since|

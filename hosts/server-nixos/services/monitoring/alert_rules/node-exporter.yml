@@ -1,4 +1,6 @@
 groups:
+  # Old and new kernel releases may coexist during the lookback window.
+  # Project uname to one series per instance and nodename before joining.
   - name: NodeExporter
 
     rules:
@@ -17,7 +19,7 @@ groups:
       - alert: HostSustainedIOPressure
         expr: >-
           (rate(node_pressure_io_stalled_seconds_total[2m]) > 0.20)
-          * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}
+          * on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})
         for: 2m
         labels:
           severity: warning
@@ -26,12 +28,23 @@ groups:
           description: All non-idle tasks were stalled on I/O for over 20% of the time.
 
       - alert: HostAuditRecordsLost
-        expr: host_audit_lost > 0
+        # Counters persist until reboot. A fresh post-boot sample may
+        # already include losses, even when there is no previous sample.
+        expr: >-
+          (increase(host_audit_lost[15m]) > 0)
+          or (
+            (host_audit_lost > 0)
+            and on(instance) (time() - node_boot_time_seconds < 900)
+            and on(instance) (
+              node_textfile_mtime_seconds{file=~"(.*/)?audit[.]prom"}
+              >= on(instance) node_boot_time_seconds
+            )
+          )
         labels:
           severity: critical
         annotations:
           summary: Audit records lost on {{ $labels.instance }}
-          description: "Kernel lost counter is {{ $value }}. Inspect auditd and I/O before resetting it."
+          description: "Audit records lost in the last 15 minutes or since recent boot ({{ $value }}). Check auditd, backlog and disk I/O."
 
       - alert: HostAuditBacklogHigh
         expr: host_audit_backlog / host_audit_backlog_limit > 0.8
@@ -68,7 +81,7 @@ groups:
       - alert: HostOutOfMemory
         expr:
           '(node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100 < 10) * on(instance)
-          group_left (nodename) node_uname_info{nodename=~".+"}'
+          group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -81,7 +94,7 @@ groups:
       - alert: HostMemoryUnderMemoryPressure
         expr:
           '(rate(node_vmstat_pgmajfault[1m]) > 1000) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -94,7 +107,7 @@ groups:
       - alert: HostMemoryIsUnderutilized
         expr:
           '(100 - (avg_over_time(node_memory_MemAvailable_bytes[30m]) / node_memory_MemTotal_bytes *
-          100) < 20) * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          100) < 20) * on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 1w
         labels:
           severity: info
@@ -107,7 +120,7 @@ groups:
       - alert: HostUnusualNetworkThroughputIn
         expr:
           '(sum by (instance) (rate(node_network_receive_bytes_total[2m])) / 1024 / 1024 > 100) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 5m
         labels:
           severity: warning
@@ -120,7 +133,7 @@ groups:
       - alert: HostUnusualNetworkThroughputOut
         expr:
           '(sum by (instance) (rate(node_network_transmit_bytes_total[2m])) / 1024 / 1024 > 100) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 5m
         labels:
           severity: warning
@@ -133,7 +146,7 @@ groups:
       - alert: HostPublicNetworkServiceHigh
         expr:
           '(rate(node_public_network_bytes_total[5m]) > 10 * 1024 * 1024) * on(instance)
-          group_left (nodename) node_uname_info{nodename=~".+"}'
+          group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 15m
         labels:
           severity: warning
@@ -146,7 +159,7 @@ groups:
       - alert: HostUnusualDiskReadRate
         expr:
           '(sum by (instance) (rate(node_disk_read_bytes_total[2m])) / 1024 / 1024 > 50) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 5m
         labels:
           severity: warning
@@ -159,7 +172,7 @@ groups:
       - alert: HostUnusualDiskWriteRate
         expr:
           '(sum by (instance) (rate(node_disk_written_bytes_total[2m])) / 1024 / 1024 > 50) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -173,7 +186,7 @@ groups:
         expr:
           '((node_filesystem_avail_bytes * 100) / node_filesystem_size_bytes < 10 and ON (instance,
           device, mountpoint) node_filesystem_readonly == 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -186,7 +199,7 @@ groups:
         expr:
           '(predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs"}[1h], 24 * 3600) < 0 and ON
           (instance, device, mountpoint) node_filesystem_readonly == 0) * on(instance) group_left
-          (nodename) node_uname_info{nodename=~".+"}'
+          (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -200,7 +213,7 @@ groups:
         expr:
           '(node_filesystem_files_free{fstype!="msdosfs"} / node_filesystem_files{fstype!="msdosfs"}
           * 100 < 10 and ON (instance, device, mountpoint) node_filesystem_readonly == 0) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -227,7 +240,7 @@ groups:
           * 100 < 10 and predict_linear(node_filesystem_files_free{fstype!="msdosfs"}[1h], 24 *
           3600) < 0 and ON (instance, device, mountpoint)
           node_filesystem_readonly{fstype!="msdosfs"} == 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -241,7 +254,7 @@ groups:
         expr:
           '(rate(node_disk_read_time_seconds_total[5m]) / rate(node_disk_reads_completed_total[5m])
           > 0.1 and rate(node_disk_reads_completed_total[5m]) >= 5) * on(instance) group_left
-          (nodename) node_uname_info{nodename=~".+"}'
+          (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 10m
         labels:
           severity: warning
@@ -256,7 +269,7 @@ groups:
           '(rate(node_disk_write_time_seconds_total[5m]) /
           rate(node_disk_writes_completed_total[5m]) > 0.1 and
           rate(node_disk_writes_completed_total[5m]) >= 5) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 10m
         labels:
           severity: warning
@@ -270,7 +283,7 @@ groups:
         expr:
           '(sum by (instance) (avg by (mode, instance)
           (rate(node_cpu_seconds_total{mode!="idle"}[2m]))) > 0.8) * on(instance) group_left
-          (nodename) node_uname_info{nodename=~".+"}'
+          (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 10m
         labels:
           severity: warning
@@ -280,8 +293,9 @@ groups:
 
       - alert: HostCpuIsUnderutilized
         expr:
-          '(100 - (rate(node_cpu_seconds_total{mode="idle"}[30m]) * 100) < 20) * on(instance)
-          group_left (nodename) node_uname_info{nodename=~".+"}'
+          '(100 - avg by (instance, host) (rate(node_cpu_seconds_total{mode="idle"}[30m])) * 100 < 20)
+          * on(instance)
+          group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 1w
         labels:
           severity: info
@@ -294,7 +308,7 @@ groups:
       - alert: HostCpuStealNoisyNeighbor
         expr:
           '(avg by(instance) (rate(node_cpu_seconds_total{mode="steal"}[5m])) * 100 > 10) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 0m
         labels:
           severity: warning
@@ -307,7 +321,7 @@ groups:
       - alert: HostCpuHighIowait
         expr:
           '(avg by (instance) (rate(node_cpu_seconds_total{mode="iowait"}[5m])) * 100 > 10) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 15m
         labels:
           severity: warning
@@ -320,7 +334,7 @@ groups:
       - alert: HostUnusualDiskIo
         expr:
           '(rate(node_disk_io_time_seconds_total[1m]) > 0.5) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 5m
         labels:
           severity: warning
@@ -334,7 +348,7 @@ groups:
         expr:
           '((rate(node_context_switches_total[5m])) / (count without(cpu, mode)
           (node_cpu_seconds_total{mode="idle"})) > 10000) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 0m
         labels:
           severity: warning
@@ -347,7 +361,7 @@ groups:
       - alert: HostSwapIsFillingUp
         expr:
           '((1 - (node_memory_SwapFree_bytes / node_memory_SwapTotal_bytes)) * 100 > 80) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -358,7 +372,7 @@ groups:
       - alert: HostSystemdServiceCrashed
         expr:
           '(node_systemd_unit_state{state="failed"} == 1) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 0m
         labels:
           severity: warning
@@ -421,7 +435,7 @@ groups:
       - alert: HostSystemProfileDrift
         expr:
           '(nixos_system_profile_matches_current == 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 30m
         labels:
           severity: warning
@@ -434,7 +448,7 @@ groups:
       - alert: HostDeploymentStale
         expr:
           '((time() - nixos_deployment_timestamp_seconds) > 90 * 24 * 60 * 60) * on(instance)
-          group_left (nodename) node_uname_info{nodename=~".+"}'
+          group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 24h
         labels:
           severity: info
@@ -462,7 +476,7 @@ groups:
         expr:
           '((node_hwmon_temp_celsius * ignoring(label) group_left(instance, job, node, sensor)
           node_hwmon_sensor_label{label!="tctl"} > 75)) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 5m
         labels:
           severity: warning
@@ -474,7 +488,7 @@ groups:
       - alert: HostNodeOvertemperatureAlarm
         expr:
           '(node_hwmon_temp_crit_alarm_celsius == 1) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 0m
         labels:
           severity: critical
@@ -487,7 +501,7 @@ groups:
       - alert: HostRaidArrayGotInactive
         expr:
           '(node_md_state{state="inactive"} > 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 0m
         labels:
           severity: critical
@@ -511,7 +525,7 @@ groups:
       - alert: HostRaidArrayDegraded
         expr:
           '(node_md_degraded > 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: critical
@@ -524,7 +538,7 @@ groups:
       - alert: HostRaidDiskFailure
         expr:
           '(node_md_disks{state="failed"} > 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -536,22 +550,21 @@ groups:
             }}\n  LABELS = {{ $labels }}"
 
       - alert: HostKernelVersionDeviations
-        expr:
-          '(count(sum(label_replace(node_uname_info, "kernel", "$1", "release",
-          "([0-9]+.[0-9]+.[0-9]+).*")) by (kernel)) > 1) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+        # Fleet-wide count has no instance label to join on.
+        expr: >-
+          count(count by (kernel) (label_replace(node_uname_info, "kernel", "$1", "release",
+          "([0-9]+[.][0-9]+[.][0-9]+).*"))) > 1
         for: 6h
         labels:
           severity: warning
         annotations:
-          summary: Host kernel version deviations (instance {{ $labels.instance }})
-          description:
-            "Different kernel versions are running\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
+          summary: Kernel versions differ across the fleet
+          description: "{{ $value }} kernel versions have been running across nodes for at least 6 hours."
 
       - alert: HostOomKillDetected
         expr:
           '(increase(node_vmstat_oom_kill[1m]) > 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 0m
         labels:
           severity: warning
@@ -562,7 +575,7 @@ groups:
       - alert: HostEdacCorrectableErrorsDetected
         expr:
           '(increase(node_edac_correctable_errors_total[1m]) > 0) * on(instance) group_left
-          (nodename) node_uname_info{nodename=~".+"}'
+          (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 0m
         labels:
           severity: info
@@ -576,7 +589,7 @@ groups:
       - alert: HostEdacUncorrectableErrorsDetected
         expr:
           '(node_edac_uncorrectable_errors_total > 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 0m
         labels:
           severity: warning
@@ -590,7 +603,7 @@ groups:
       - alert: HostNetworkReceiveErrors
         expr:
           '(rate(node_network_receive_errs_total[2m]) / rate(node_network_receive_packets_total[2m])
-          > 0.01) * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          > 0.01) * on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -605,7 +618,7 @@ groups:
         expr:
           '(rate(node_network_transmit_errs_total[2m]) /
           rate(node_network_transmit_packets_total[2m]) > 0.01) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -621,7 +634,7 @@ groups:
           '((rate(node_network_receive_bytes_total{device!~"^tap.*|^vnet.*|^veth.*|^tun.*"}[1m]) +
           rate(node_network_transmit_bytes_total{device!~"^tap.*|^vnet.*|^veth.*|^tun.*"}[1m])) /
           node_network_speed_bytes{device!~"^tap.*|^vnet.*|^veth.*|^tun.*"} > 0.8 < 10000) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 1m
         labels:
           severity: warning
@@ -634,7 +647,7 @@ groups:
       - alert: HostNetworkBondDegraded
         expr:
           '((node_bonding_active - node_bonding_slaves) != 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -647,7 +660,7 @@ groups:
       - alert: HostConntrackLimit
         expr:
           '(node_nf_conntrack_entries / node_nf_conntrack_entries_limit > 0.8) * on(instance)
-          group_left (nodename) node_uname_info{nodename=~".+"}'
+          group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 5m
         labels:
           severity: warning
@@ -661,7 +674,7 @@ groups:
         expr:
           '((node_timex_offset_seconds > 0.05 and deriv(node_timex_offset_seconds[5m]) >= 0) or
           (node_timex_offset_seconds < -0.05 and deriv(node_timex_offset_seconds[5m]) <= 0)) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 10m
         labels:
           severity: warning
@@ -674,7 +687,7 @@ groups:
       - alert: HostClockNotSynchronising
         expr:
           '(min_over_time(node_timex_sync_status[1m]) == 0 and node_timex_maxerror_seconds >= 16) *
-          on(instance) group_left (nodename) node_uname_info{nodename=~".+"}'
+          on(instance) group_left (nodename) max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 2m
         labels:
           severity: warning
@@ -687,7 +700,7 @@ groups:
       - alert: HostRequiresReboot
         expr:
           '(node_reboot_required > 0) * on(instance) group_left (nodename)
-          node_uname_info{nodename=~".+"}'
+          max by (instance, nodename) (node_uname_info{nodename=~".+"})'
         for: 4h
         labels:
           severity: info

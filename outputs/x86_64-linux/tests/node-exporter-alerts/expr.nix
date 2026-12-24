@@ -4,6 +4,7 @@ let
   nodeExporterRules = builtins.readFile (
     mylib.relativeToRoot "hosts/server-nixos/services/monitoring/alert_rules/node-exporter.yml"
   );
+  nodeIdentity = "max by (instance, nodename) (node_uname_info{nodename=~\".+\"})";
   targetDownRule = builtins.concatStringsSep "\n" [
     "      - alert: HostNodeExporterDown"
     "        expr: 'up{job=~\"node-exporter-.+\"} == 0'"
@@ -15,7 +16,7 @@ let
     "      - alert: HostCpuHighIowait"
     "        expr:"
     "          '(avg by (instance) (rate(node_cpu_seconds_total{mode=\"iowait\"}[5m])) * 100 > 10) *"
-    "          on(instance) group_left (nodename) node_uname_info{nodename=~\".+\"}'"
+    "          on(instance) group_left (nodename) ${nodeIdentity}'"
     "        for: 15m"
     "        labels:"
     "          severity: warning"
@@ -25,7 +26,7 @@ let
     "        expr:"
     "          '(rate(node_disk_read_time_seconds_total[5m]) / rate(node_disk_reads_completed_total[5m])"
     "          > 0.1 and rate(node_disk_reads_completed_total[5m]) >= 5) * on(instance) group_left"
-    "          (nodename) node_uname_info{nodename=~\".+\"}'"
+    "          (nodename) ${nodeIdentity}'"
     "        for: 10m"
   ];
   sustainedWriteLatencyRule = builtins.concatStringsSep "\n" [
@@ -34,14 +35,14 @@ let
     "          '(rate(node_disk_write_time_seconds_total[5m]) /"
     "          rate(node_disk_writes_completed_total[5m]) > 0.1 and"
     "          rate(node_disk_writes_completed_total[5m]) >= 5) * on(instance) group_left (nodename)"
-    "          node_uname_info{nodename=~\".+\"}'"
+    "          ${nodeIdentity}'"
     "        for: 10m"
   ];
   rebootRequiredRule = builtins.concatStringsSep "\n" [
     "      - alert: HostRequiresReboot"
     "        expr:"
     "          '(node_reboot_required > 0) * on(instance) group_left (nodename)"
-    "          node_uname_info{nodename=~\".+\"}'"
+    "          ${nodeIdentity}'"
     "        for: 4h"
   ];
   rebootRequiredReason = builtins.concatStringsSep "\n" [
@@ -56,6 +57,15 @@ let
   ];
 in
 {
+  unameJoinsDeduplicated = !lib.hasInfix "node_uname_info{nodename=~\".+\"}" (
+    lib.replaceStrings [ nodeIdentity ] [ "" ] nodeExporterRules
+  );
+  hostCpuAveraged = lib.hasInfix ''avg by (instance, host) (rate(node_cpu_seconds_total{mode="idle"}[30m]))'' nodeExporterRules;
+  auditLossWindow = lib.all (fragment: lib.hasInfix fragment nodeExporterRules) [
+    "increase(host_audit_lost[15m]) > 0"
+    "time() - node_boot_time_seconds < 900"
+    ">= on(instance) node_boot_time_seconds"
+  ];
   storageAndAuditRules = lib.all (name: lib.hasInfix "alert: ${name}" nodeExporterRules) [
     "HostAuditMetricsStale"
     "HostAuditRecordsLost"

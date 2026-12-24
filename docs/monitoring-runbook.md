@@ -64,7 +64,7 @@ Grafana 面板是 “Public network by service”。单个服务的公网发送�
 
 ## 通知与状态
 
-Alertmanager 当前按 `host` 分组：
+Alertmanager 按 `alertname`、`host` 和 `instance` 分组，通知节奏如下。
 
 - 新分组等待 5 分钟后发送第一封邮件；
 - 同一分组的变化每 5 分钟合并；
@@ -425,6 +425,11 @@ journalctl -u systemd-timesyncd --since "-1 hour"
 单次 ping 丢包不能证明节点不可达；仓库健康检查会扩大样本自动重试，并允许重试结果不超过
 10% 的丢包作为 warning。
 
+## CPU 利用率
+
+`HostCpuIsUnderutilized` 对每台主机所有逻辑 CPU 的 30 分钟空闲率取平均值。
+整机利用率持续一周低于 20% 才会通知。同一主机只产生一条告警。
+
 ## 内核版本与重启
 
 相关告警：
@@ -432,7 +437,11 @@ journalctl -u systemd-timesyncd --since "-1 hour"
 - `HostKernelVersionDeviations`
 - `HostRequiresReboot`
 
-部署新内核后，当前系统闭包和正在运行的内核可能暂时不同：
+`HostKernelVersionDeviations` 在全网持续 6 小时存在多个内核版本时发送一条告警。
+升级时，同一实例的新旧 `node_uname_info` 可能短暂共存。为告警补充主机名时，
+先按 `instance` 和 `nodename` 聚合，再关联其他指标，避免重复匹配。
+
+部署新内核后，当前系统闭包和正在运行的内核可能暂时不同，可用以下命令核对。
 
 ```console
 readlink -f /run/current-system/kernel
@@ -525,8 +534,11 @@ just test
 
 - `HostSustainedIOPressure` 在两分钟平均 I/O 全阻塞比例超过 20% 且持续两分钟时告警。
   对照 `/proc/pressure/io`、磁盘延迟和同期维护任务，避免仅依据 SSH 超时推断主机离线。
-- `audit-metrics.timer` 每分钟读取一次内核计数。`HostAuditRecordsLost` 表示累计丢失非零，
-  `HostAuditBacklogHigh` 表示积压连续五分钟超过上限的 80%。先记录原值和时间，再检查
+- `audit-metrics.timer` 每分钟读取一次内核计数。`HostAuditRecordsLost` 检测过去 15 分钟
+  新增的丢失记录。开机后 15 分钟内，如果本次启动生成的首批采样已经非零，也会告警。
+  未再增加时告警自然恢复，历史计数仍可在 `host_audit_lost` 和 `auditctl -s` 中查看。
+  部署健康检查仍核对累计值。恢复通知不代表丢失记录已找回。
+- `HostAuditBacklogHigh` 表示积压连续五分钟超过上限的 80%。先记录原值和时间，再检查
   `auditctl -s`、内核日志、auditd 和存储压力。采集和部署不会自动清零。
 - `HostAuditMetricsStale` 触发时检查 `audit-metrics.service` 和 node_exporter 的
   `audit.prom` 文件时间。

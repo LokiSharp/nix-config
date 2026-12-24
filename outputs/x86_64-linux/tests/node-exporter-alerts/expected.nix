@@ -1,5 +1,8 @@
 _:
 {
+  auditLossWindow = true;
+  hostCpuAveraged = true;
+  unameJoinsDeduplicated = true;
   storageAndAuditRules = true;
   nodeExporterRulesEnabled = true;
   rebootRequiredRuleConfigured = true;

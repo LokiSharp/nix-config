@@ -1,5 +1,6 @@
 _:
 {
+  monitoringProcessMetrics = true;
   enforceProfiles = [
     "alertmanager"
     "caddy"

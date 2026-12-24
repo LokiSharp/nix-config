@@ -43,6 +43,9 @@ in
         # Procfs
         /proc/sys/net/core/somaxconn r,
         ${mylib.apparmor.goRuntimeProcfs "vmalert"}
+        # Read process metrics under this service's dedicated DynamicUser.
+        owner /proc/[0-9]*/stat r,
+        owner /proc/[0-9]*/fd/ r,
 
         # Cgroups
         ${mylib.apparmor.cgroupLimits "vmalert"}

@@ -5,6 +5,17 @@
 }:
 let
   configLib = mylib.withConfig config;
+  # Apply these drops before established traffic and all service-specific
+  # accepts. Interface names also cover changing IPv6 prefixes.
+  forwardGuards = lib.concatStringsSep "\n    " (
+    [ "ct state invalid drop" ]
+    ++ lib.concatMap
+      (iface: [
+        ''iifname "${iface}" counter drop''
+        ''oifname "${iface}" counter drop''
+      ])
+      config.networking.nftables.localOnlyInterfaces
+  );
   exporters = config.services.prometheus.exporters;
   monitoringPorts = lib.unique (
     lib.optional exporters.node.enable exporters.node.port
@@ -18,6 +29,14 @@ let
 in
 {
   options.networking.nftables = {
+    localOnlyInterfaces = lib.mkOption {
+      type = lib.types.listOf (lib.types.strMatching "[a-zA-Z0-9_.-]{1,15}");
+      default = [ ];
+      description = ''
+        Interfaces for host traffic only. Block forwarding in both directions
+        and exclude routes through these interfaces from SLK OSPF exports.
+      '';
+    };
     extraInputRules = lib.mkOption {
       type = lib.types.lines;
       default = "";
@@ -111,7 +130,7 @@ in
               iifname "tailscale0" oifname "zt-slk0" drop
               iifname "zt-slk0" oifname "tailscale0" drop
 
-              ct state invalid drop
+              ${forwardGuards}
               ct state { established, related } accept
 
               ${config.networking.nftables.extraForwardRules}

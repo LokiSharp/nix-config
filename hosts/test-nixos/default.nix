@@ -1,9 +1,11 @@
 { mylib
+, myvars
 , disko
 , ...
 }:
 let
   hostName = "Test-NixOS";
+  lan = myvars.networking.hostsAddr.${hostName}.iface;
 in
 {
   imports = [
@@ -28,7 +30,7 @@ in
   systemd.network = {
     enable = true;
     links."10-wan-alias" = {
-      matchConfig.OriginalName = "ens18";
+      matchConfig.OriginalName = lan;
       linkConfig.AlternativeName = "wan";
     };
     networks."20-wan" = {
@@ -46,6 +48,8 @@ in
   networking = {
     inherit hostName;
     useDHCP = false;
+    # Keep host services on the LAN, but never route traffic through it.
+    nftables.localOnlyInterfaces = [ lan ];
   };
 
   # This value determines the NixOS release from which the default

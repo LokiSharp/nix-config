@@ -445,6 +445,10 @@ in
         touch $out
       '';
 
+      test-lan-isolation = pkgs.testers.runNixOSTest (import ../tests/test-lan-isolation.nix {
+        testConfig = nixosConfigurations.Test-NixOS.config;
+      });
+
       deployment-health-vm = pkgs.testers.runNixOSTest (import ../tests/deployment-health-vm.nix);
 
       deployment-health-ssh =

@@ -44,6 +44,26 @@ lib.mapAttrs
       allowsEstablishedTraffic = hasRule "ct state { established, related } accept";
       terminalDefaultDrop = forwardLines != [ ] && lib.last forwardLines == "counter drop";
       noUnconditionalAccept = !(builtins.elem "accept" forwardLines);
+      localOnlyBeforeAccept =
+        let
+          interfaces = config.networking.nftables.localOnlyInterfaces;
+          firstAccept = lib.lists.findFirstIndex (lib.hasInfix "accept") 0 forwardLines;
+          guards = lib.take firstAccept forwardLines;
+        in
+        if name == "Test-NixOS" then
+          interfaces == [ "ens18" ]
+          && builtins.elem ''iifname "ens18" counter drop'' guards
+          && builtins.elem ''oifname "ens18" counter drop'' guards
+        else
+          interfaces == [ ];
+      localRoutesNotExported = name != "Test-NixOS" || lib.all
+        (family:
+          let
+            parts = lib.splitString "filter slk_export_filter_${family} {" config.services.bird.config;
+          in
+          lib.length parts == 2
+            && lib.hasPrefix ''if ifname = "ens18" then reject;'' (lib.trim (lib.last parts)))
+        [ "v4" "v6" ];
       noBlanketZerotierAccess =
         !(builtins.elem ''iifname "zt-slk0" accept'' inputLines)
         && !(builtins.elem ''oifname "zt-slk0" accept'' inputLines);

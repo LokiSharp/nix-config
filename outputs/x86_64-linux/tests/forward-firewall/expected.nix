@@ -5,6 +5,8 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
   allowsEstablishedTraffic = true;
   terminalDefaultDrop = true;
   noUnconditionalAccept = true;
+  localOnlyBeforeAccept = true;
+  localRoutesNotExported = true;
   noBlanketZerotierAccess = true;
   ibgpIngressMatchesPeers = true;
   slkOspfAllowed = true;

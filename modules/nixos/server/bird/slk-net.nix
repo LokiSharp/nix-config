@@ -1,8 +1,14 @@
 { lib
+, config
 , ...
 }@args:
 let
   inherit (import ../common.nix args) this;
+  # A LAN prefix learned from the kernel can also match the DN42 ULA set.
+  # Leave it usable locally without advertising this node as its gateway.
+  rejectLocal = lib.concatMapStrings
+    (iface: "\n  if ifname = \"${iface}\" then reject;")
+    config.networking.nftables.localOnlyInterfaces;
 in
 {
   filter = ''
@@ -12,7 +18,7 @@ in
       reject;
     }
 
-    filter slk_export_filter_v4 {
+    filter slk_export_filter_v4 {${rejectLocal}
       if dest ~ [RTD_BLACKHOLE, RTD_UNREACHABLE, RTD_PROHIBIT] then reject;
       if ifindex = 0 then reject;
       if net ~ SLK_UNMANAGED_NET_SET_IPv4 then reject;
@@ -29,7 +35,7 @@ in
       reject;
     }
 
-    filter slk_export_filter_v6 {
+    filter slk_export_filter_v6 {${rejectLocal}
       ${lib.optionalString (
         this.networks.loki-net.enable && this.networks.loki-net.role == "edge"
       ) "if net = ::/0 then accept;"}

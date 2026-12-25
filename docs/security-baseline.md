@@ -108,7 +108,7 @@ done
 - `networking.nftables.enable = true`
 - legacy `networking.firewall.enable = false`
 - nftables ruleset 中允许主机元数据声明的 SSH TCP 端口
-- forward 链仅允许已建立连接，以及显式声明的 ZeroTier、DN42、Tailscale、Loki-Net 和 Podman 路径
+- forward 链先禁止跨隔离接口转发，再允许已建立连接和显式声明的 ZeroTier、DN42、Tailscale、Loki-Net 和 Podman 路径
 - 其他转发流量默认计数并丢弃
 - 公网节点只暴露 flake metadata 中声明的预期 TCP 端口
 
@@ -118,7 +118,27 @@ done
 - `x86_64-linux/forward-firewall`
 - `x86_64-linux/public-ssh-port`
 
-公网暴露面检查：
+### Test-NixOS 的家庭网隔离
+
+Test 在 `networking.nftables.localOnlyInterfaces` 中声明家庭网卡 `ens18`。
+任何经过这张网卡转发的 IPv4 和 IPv6 包都会在连接状态放行前丢弃，包括已有连接。
+把 Test 设为子网路由器或上网网关的客户端将无法再经它转发。
+Test 仍能用家庭网访问自己的网关，SSH、Factorio 等本机服务沿用各自的入站规则。
+
+BIRD 的 SLK OSPF 导出过滤器按出接口拒绝家庭路由，防止家庭 IPv6 前缀落入 DN42 的地址范围时被发布。
+换网卡时应同步核对主机清单中的 `iface` 和实际接口名。在 Test 上执行以下命令，
+确认两条 `ens18` 丢弃规则先于 `established` 放行，两次 BIRD 查询都应没有路由条目。
+
+```bash
+sudo nft list chain inet filter forward
+sudo birdc 'show route export slk_ospf_v4 where ifname = "ens18"'
+sudo birdc 'show route export slk_ospf_v6 where ifname = "ens18"'
+```
+
+在仓库中运行 `nix build --no-link .#checks.x86_64-linux.test-lan-isolation` 可在隔离虚拟机中验证双向转发和路由发布。
+本机进程发起的流量不经过 forward 链。如果 Test 本身失陷，保护同一局域网内的设备仍需在上游交换机或网关上分区并限制跨区访问。
+
+### 公网暴露面检查
 
 ```bash
 just public-exposure

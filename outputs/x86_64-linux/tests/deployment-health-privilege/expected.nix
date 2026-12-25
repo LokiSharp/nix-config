@@ -1,11 +1,13 @@
 { lib, outputs, ... }:
 
 lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
+  rootUsesOnlyAdminKeys = true;
   dedicatedKeys = true;
   clientIdentity = true;
   normalUser = true;
   noExtraGroups = true;
   keyOnlyLogin = true;
+  dedicatedShell = true;
   notNixTrusted = true;
   rootOnlyNixTrust = true;
   oneSudoCommand = true;

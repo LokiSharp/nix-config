@@ -104,18 +104,28 @@ just deploy-all 4
 
 部署验收不执行跨节点 ping 或丢包率测试。涉及网络配置变更时，应另外执行针对性的连通性检查。SSH 会复用连接并自动重试，减少公网瞬时握手失败导致的误报。
 
-每次健康检查使用进程独立的 SSH control socket，避免复用上次运行遗留的失效连接。如果当前复用连接仍发生 mux/control-master 错误，检查会自动改用全新非复用连接重试一次；认证、网络和远端命令的真实错误不会触发该降级。
+重启预览只用一次独立连接。切换后的健康检查重新认证，确保验收使用新的 sshd 配置和程序路径。
+同轮检查使用进程独立的 SSH control socket。发生 mux/control-master 错误时，检查会自动改用全新非复用连接重试一次。认证、网络和远端命令的真实错误不会触发该降级。
 
 当前已知的 D-Bus `Ignoring duplicate name` 和公网 SSH pre-auth 连接重置会从日志失败条件中排除。
 AppArmor、audit、内核或服务产生的其他高优先级日志仍会阻止发布通过。
+更新后的目标机只返回日志检查结果。排障时用管理员身份在目标机执行
+`journalctl -b --since '-15 minutes' --priority=0..3 --no-pager` 查看原文。
 
 ## 普通用户与 root 检查
 
-健康检查通过专用普通用户 `healthcheck` 建立 SSH 连接。该用户只允许 SSH key 登录，不属于 `wheel`，也不是 Nix trusted user。该账户不负责部署，Colmena 仍使用各节点配置的 `targetUser` 完成构建切换。以下检查不提权：
+健康检查通过专用普通用户 `healthcheck` 建立 SSH 连接。该用户只允许公钥登录，不属于 `wheel`，也不是 Nix trusted user。Colmena 仍使用各节点配置的 `targetUser` 完成构建切换。
+
+目标机通过 [OpenSSH 的 `Match User` 和 `ForceCommand`](https://man.openbsd.org/sshd_config#ForceCommand)
+将该账号的请求交给专用登录程序。它逐字匹配 `utils.nu` 发出的请求，按本机配置选择固定程序和参数。
+服务清单、探针地址、DNS 查询和特权动作均由目标机决定。SSH 客户端不能传入其他命令、
+任意 URL 或自选服务名。交互式 shell、文件传输、终端分配和转发均禁用。
+
+以下检查不提权。
 
 - 主机名、systemd 状态和必检单元；
-- 当前与已启动内核比较；
-- 本地 DNS 和 HTTP 探针。
+- 重启预览所需的内核版本、启动描述及内核路径；
+- 已启用的本地 DNS 检查和已登记的回环 HTTP 探针。HTTP 只检查成功状态，不回传响应正文。
 
 只有确实需要特权的操作通过 `sudo -n deployment-health-root` 执行：
 
@@ -126,6 +136,14 @@ AppArmor、audit、内核或服务产生的其他高优先级日志仍会阻止�
 - 以 `postgres` 用户执行只读的 `SELECT 1`。
 
 `deployment-health-root` 由 Nix 生成到不可变 store 路径，只接受上述固定动作和 1–1440 分钟的日志窗口。sudoers 仅允许 `healthcheck` 执行该 helper，不允许它执行任意 root 命令。所有提权调用都使用 `sudo -n`，配置错误时立即失败，不会询问或保存密码。
+
+修改健康检查命令时同步更新 `modules/nixos/base/health/ssh-command.nix` 和 `utils.nu`。
+发布前执行 `nix build --no-link .#checks.x86_64-linux.deployment-health-ssh`，
+它会逐机检查 sshd 生效设置，模拟现有发布客户端，并验证未登记的请求被拒绝。
+修改 SSH 或 sudo 策略时，另运行 `nix build --no-link .#checks.x86_64-linux.deployment-health-vm`。
+该测试只在临时虚拟机内生成密钥，通过真实 SSH 验证管理员登录、健康检查、日志脱敏及拒绝场景。
+切换后用新连接执行 `just deploy-plan Test-NixOS` 和 `just deploy-health Test-NixOS`。
+若本地清单与目标系统的服务或 URL 已不同，先确认双方部署版本，再检查限制程序。
 
 ## 数据来源
 
@@ -152,8 +170,9 @@ nu -c 'use ./utils.nu *; deployment-test --skip-check --parallel 2'
 
 VM-NixOS 和 MacbookAir 各使用一把 Ed25519 私钥。SOPS 将当前版本安装为
 `/run/secrets/healthcheck-ssh`，仅供日常用户读取（0400）。所有 NixOS 节点的
-`healthcheck` 账号只接受 `vars/healthcheck.nix` 列出的公钥。公钥带有 `restrict`，
-禁止转发和分配终端，仍允许以该普通用户执行非交互命令。root 部署密钥不变。
+`healthcheck` 账号只接受 `vars/healthcheck.nix` 列出的公钥。sshd 只读取系统生成的
+`/etc/ssh/authorized_keys.d/healthcheck`，忽略个人目录里的公钥和 SSH 启动脚本。
+所有公钥保留 `restrict`。root 部署密钥不变。
 
 首次迁移需先让部署端拿到密钥。提交配置后，在原有管理员 SSH 连接仍可用时，
 用 Colmena 单独更新 VM-NixOS（`colmena apply --on VM-NixOS`），在 VM 上执行

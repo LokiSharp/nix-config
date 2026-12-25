@@ -444,6 +444,37 @@ in
         nu ${self}/tests/deployment-ssh-resilience.nu
         touch $out
       '';
+
+      deployment-health-vm = pkgs.testers.runNixOSTest (import ../tests/deployment-health-vm.nix);
+
+      deployment-health-ssh =
+        let
+          inventory = lib.mapAttrs
+            (name: systemConfig:
+              let
+                inherit (systemConfig) config;
+              in
+              self.deploymentHostMetadata.${name} // {
+                adminUser = myvars.username;
+                shell = config.users.users.${myvars.healthcheckUsername}.shell;
+                sshdConfig = config.environment.etc."ssh/sshd_config".source;
+                authorizedKeys = config.environment.etc."ssh/authorized_keys.d/${myvars.healthcheckUsername}".source;
+                targetHost = name;
+                targetPort = self.deploymentHostMetadata.${name}.sshPort;
+              })
+            nixosConfigurations;
+          mockSsh = pkgs.writeShellScriptBin "ssh" (builtins.readFile ../tests/healthcheck-ssh-mock.sh);
+        in
+        pkgs.runCommand "deployment-health-ssh"
+          {
+            nativeBuildInputs = [ mockSsh pkgs.nushell pkgs.openssh pkgs.shellcheck ];
+            TEST_HOSTS = pkgs.writeText "healthcheck-hosts.json" (builtins.toJSON inventory);
+          } ''
+          test "$(command -v ssh)" = ${mockSsh}/bin/ssh
+          shellcheck -s bash ${../tests/healthcheck-ssh-mock.sh}
+          nu ${self}/tests/deployment-health-ssh.nu
+          touch $out
+        '';
     }
   );
 }

@@ -11,6 +11,13 @@
 - `PermitRootLogin = "prohibit-password"`
 - `StrictModes = true`
 
+root 从 `myvars.sshAuthorizedKeys` 读取管理员公钥。单独添加到某台机器日常用户的公钥
+不会自动授予 root 登录权限。公网 SSH 端口与现有管理员登录方式保持不变。
+
+部署检查账号使用[专用命令限制](deployment-rollout.md#普通用户与-root-检查)。
+在目标机用 `sshd -T -C user=healthcheck,host=localhost,addr=127.0.0.1` 查看
+`ForceCommand`、`AuthorizedKeysFile`、`DisableForwarding` 和 `PermitTTY` 的生效值。
+
 回归测试：
 
 ```bash
@@ -20,6 +27,7 @@ just test
 相关 eval test：
 
 - `x86_64-linux/openssh-hardening`
+- `x86_64-linux/deployment-health-privilege`
 
 ## Nix 守护进程权限
 

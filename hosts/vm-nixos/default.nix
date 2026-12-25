@@ -1,5 +1,4 @@
-{ lib
-, mysecrets
+{ mysecrets
 , myvars
 , disko
 , ...
@@ -52,8 +51,6 @@ in
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHEG46HJc05EL210Ljgohz5I6aTLbKmoxVnBZYN4JAxe herdr-mobile"
       ];
     };
-    # The shared user module copies the user's keys onto root. Keep root on the global keys.
-    root.openssh.authorizedKeys.keys = lib.mkForce myvars.sshAuthorizedKeys;
   };
 
   # This value determines the NixOS release from which the default

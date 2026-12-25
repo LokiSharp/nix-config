@@ -24,7 +24,8 @@
 
       root = {
         initialHashedPassword = config.users.users."${myvars.username}".initialHashedPassword;
-        openssh.authorizedKeys.keys = config.users.users."${myvars.username}".openssh.authorizedKeys.keys;
+        # Host-local keys added to the daily account must not grant root access.
+        openssh.authorizedKeys.keys = myvars.sshAuthorizedKeys;
       };
     };
   };

@@ -7,12 +7,22 @@
 }:
 
 let
+  checks = config.deployment.healthChecks;
+  host = (mylib.withConfig config).this;
+  rootActions = [ "journal" ]
+    ++ lib.optional (builtins.elem "auditd" checks.requiredUnits) "audit-status"
+    ++ lib.optional config.services.bird.enable "bird-protocols"
+    ++ lib.optional config.services.zerotierone.enable "zerotier-status"
+    ++ lib.optional config.services.postgresql.enable "postgresql";
+
   # Keep privileged probes behind one fixed, sudo-approved entry point.
   utilsNu = mylib.relativeToRoot "utils.nu";
   rootHelper = pkgs.writeShellApplication {
     name = "deployment-health-root";
+    inheritPath = false;
     runtimeInputs = [
       pkgs.audit
+      pkgs.coreutils
       pkgs.nushell
       pkgs.systemd
       pkgs.util-linux
@@ -30,7 +40,7 @@ let
       since_minutes="''${2:-15}"
 
       case "$action" in
-        audit-status|bird-protocols|journal|postgresql|zerotier-status)
+        ${lib.concatStringsSep "|" rootActions})
           ;;
         *)
           echo "unsupported root health-check action: $action" >&2
@@ -38,7 +48,7 @@ let
           ;;
       esac
 
-      if ! [[ "$since_minutes" =~ ^[0-9]+$ ]]; then
+      if ! [[ "$since_minutes" =~ ^[1-9][0-9]{0,3}$ ]]; then
         echo "since_minutes must be a positive integer" >&2
         exit 2
       fi
@@ -51,9 +61,15 @@ let
       export DEPLOYMENT_HEALTH_ACTION="$action"
       export DEPLOYMENT_HEALTH_SINCE_MINUTES="$since_minutes"
       # shellcheck disable=SC2016
-      exec nu -c 'use ${utilsNu} *; deployment-health-root $env.DEPLOYMENT_HEALTH_ACTION --since-minutes ($env.DEPLOYMENT_HEALTH_SINCE_MINUTES | into int)'
+      exec nu --no-config-file -c 'use ${utilsNu} *; deployment-health-root $env.DEPLOYMENT_HEALTH_ACTION --since-minutes ($env.DEPLOYMENT_HEALTH_SINCE_MINUTES | into int)'
     '';
   };
+  healthShell = lib.getExe (import ./ssh-command.nix {
+    inherit lib pkgs checks rootActions;
+    inherit (host.networks.dn42) anycastDns;
+    helper = lib.getExe rootHelper;
+    sudo = "${config.security.wrapperDir}/sudo";
+  });
 in
 {
   options.deployment.healthChecks = {
@@ -78,6 +94,15 @@ in
   };
 
   config = {
+    assertions = [
+      {
+        assertion = lib.all
+          (url: builtins.match "https?://(127[.]0[.]0[.]1|localhost|[[]::1[]])(:[0-9]+)?/[^[:space:]]*" url != null)
+          (builtins.attrValues checks.httpProbes);
+        message = "Deployment HTTP probes must use a loopback URL.";
+      }
+    ];
+
     deployment.healthChecks.requiredUnits =
       lib.optional config.systemd.network.enable "systemd-networkd"
       ++ lib.optional config.services.resolved.enable "systemd-resolved";
@@ -88,9 +113,24 @@ in
       group = myvars.healthcheckUsername;
       home = "/var/lib/${myvars.healthcheckUsername}";
       createHome = true;
-      shell = pkgs.bashInteractive;
+      # sshd invokes the login shell with -c. A dedicated executable avoids
+      # running an interactive shell or reading the account's shell startup files.
+      shell = healthShell;
       openssh.authorizedKeys.keys = myvars.healthcheck.authorizedKeys;
     };
+
+    services.openssh.extraConfig = lib.mkAfter ''
+      Match User ${myvars.healthcheckUsername}
+        AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u
+        AuthenticationMethods publickey
+        DisableForwarding yes
+        PermitTTY no
+        PermitTunnel no
+        PermitUserRC no
+        X11Forwarding no
+        ForceCommand ${healthShell}
+      Match all
+    '';
 
     # The account only runs short-lived remote probes. Starting the generic
     # per-user NixOS activation can delay or fail its first SSH login.
@@ -104,10 +144,11 @@ in
     security.sudo.extraRules = [
       {
         users = [ myvars.healthcheckUsername ];
+        runAs = "root";
         commands = [
           {
             command = "${rootHelper}/bin/deployment-health-root";
-            options = [ "NOPASSWD" ];
+            options = [ "NOPASSWD" "NOSETENV" ];
           }
         ];
       }

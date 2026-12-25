@@ -23,6 +23,7 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
     vscodeConditions = config.systemd.user.services.auto-fix-vscode-server.unitConfig.ConditionUser;
   in
   {
+    rootUsesOnlyAdminKeys = config.users.users.root.openssh.authorizedKeys.keys == myvars.sshAuthorizedKeys;
     dedicatedKeys = user.openssh.authorizedKeys.keys == myvars.healthcheck.authorizedKeys
       && lib.all
       (key:
@@ -37,15 +38,20 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
     normalUser = user.isNormalUser;
     noExtraGroups = user.extraGroups == [ ];
     keyOnlyLogin = user.openssh.authorizedKeys.keys != [ ];
+    dedicatedShell =
+      lib.hasSuffix "/bin/deployment-health-ssh" (toString user.shell)
+      && builtins.elem "ForceCommand ${toString user.shell}"
+        (map lib.trim (lib.splitString "\n" config.services.openssh.extraConfig));
     notNixTrusted = !builtins.elem myvars.healthcheckUsername config.nix.settings.trusted-users;
     rootOnlyNixTrust = config.nix.settings.trusted-users == [ "root" ];
-    oneSudoCommand = builtins.length healthcheckCommands == 1;
+    oneSudoCommand = builtins.length healthcheckCommands == 1
+      && lib.all (rule: rule.runAs == "root") healthcheckRules;
     helperOnly = lib.all
       (
         command:
         command.command != "ALL"
         && lib.hasSuffix "/bin/deployment-health-root" command.command
-        && builtins.elem "NOPASSWD" command.options
+        && command.options == [ "NOPASSWD" "NOSETENV" ]
       )
       healthcheckCommands;
     skipsUserActivation = builtins.elem healthcheckCondition (lib.toList nixosActivationConditions);

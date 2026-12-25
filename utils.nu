@@ -329,6 +329,17 @@ export def public-exposure [
 
 # ================= Deployment orchestration =================
 
+# Apply the same exceptions locally during a rolling upgrade and on each
+# updated host, where only the result may leave the privileged helper.
+def unexpected-journal-lines []: string -> list<string> {
+    lines | where {|line|
+        let trimmed = ($line | str trim)
+        let duplicate_dbus = ($line | str contains "Ignoring duplicate name")
+        let ssh_preauth_reset = (($line | str contains "kex_exchange_identification") and ($line | str contains "[preauth]"))
+        ($trimmed != "") and ($trimmed != "-- No entries --") and not $duplicate_dbus and not $ssh_preauth_reset
+    }
+}
+
 # Privileged probes exposed through a Nix-owned sudo wrapper. Keep this
 # interface deliberately closed: callers select a fixed action, never a shell
 # command or an arbitrary executable.
@@ -344,8 +355,15 @@ export def deployment-health-root [
     match $action {
         "audit-status" => { ^auditctl -s }
         "bird-protocols" => { ^birdc show protocols }
-        "journal" => { ^journalctl -b --since $"-($since_minutes) minutes" --priority=0..3 --no-pager }
-        "postgresql" => { ^runuser -u postgres -- psql --quiet --tuples-only --command "SELECT 1" postgres }
+        "journal" => {
+            let result = (^journalctl -b --since $"-($since_minutes) minutes" --priority=0..3 --no-pager --quiet | complete)
+            if $result.exit_code != 0 { exit $result.exit_code }
+            if ($result.stdout | unexpected-journal-lines | is-empty) {
+                return "-- No entries --"
+            }
+            return "Unexpected high-priority logs. Inspect the local journal as administrator."
+        }
+        "postgresql" => { ^runuser -u postgres -- psql --no-psqlrc --no-password --quiet --tuples-only --command "SELECT 1" postgres }
         "zerotier-status" => { ^zerotier-cli status }
         _ => {
             print -e $"unsupported root health-check action: ($action)"
@@ -429,6 +447,10 @@ def select-deployment-hosts [
     $inventory | where {|host| $host.name in $requested }
 }
 
+# Both files are readable by the unprivileged health account. Send one snapshot
+# per node, without requiring jq, a new remote helper or elevated privileges.
+const boot_probe = 'hostname && uname -r && printf "[" && cat /run/booted-system/boot.json && printf "," && cat /run/current-system/boot.json && printf "]"'
+
 def ssh-command-with [
     host: record
     command: string
@@ -439,6 +461,8 @@ def ssh-command-with [
     let common_arguments = [
         -F
         /etc/ssh/healthcheck.conf
+        -n
+        -T
         -p
         ($host.targetPort | into string)
         -o
@@ -452,6 +476,16 @@ def ssh-command-with [
         -o
         ServerAliveCountMax=2
     ]
+    let fresh_arguments = (
+        $common_arguments
+        | append [-o ControlMaster=no -o ControlPath=none]
+        | append [$destination $command]
+    )
+    # A pre-switch connection keeps the old sshd policy and store paths.
+    # The one-shot preview must never become the post-switch control master.
+    if $command == $boot_probe {
+        return (do $run_ssh $fresh_arguments)
+    }
     let first_arguments = (
         $common_arguments
         | append [-o ControlMaster=auto -o ControlPersist=60 -o $"ControlPath=($control_path)"]
@@ -475,12 +509,7 @@ def ssh-command-with [
     }
 
     print -e $"[WARN] ($host.name): SSH multiplexing failed; retrying with a fresh connection"
-    let retry_arguments = (
-        $common_arguments
-        | append [-o ControlMaster=no -o ControlPath=none]
-        | append [$destination $command]
-    )
-    do $run_ssh $retry_arguments
+    do $run_ssh $fresh_arguments
 }
 
 def ssh-command [
@@ -491,10 +520,6 @@ def ssh-command [
         ^ssh ...$arguments | complete
     }
 }
-
-# Both files are readable by the unprivileged health account. Send one snapshot
-# per node, without requiring jq, a new remote helper or elevated privileges.
-const boot_probe = 'hostname && uname -r && printf "[" && cat /run/booted-system/boot.json && printf "," && cat /run/current-system/boot.json && printf "]"'
 
 def boot-fields [spec: record]: nothing -> record {
     let fields = ($spec | select kernel kernelParams initrd)
@@ -660,11 +685,15 @@ def since-to-minutes [since: string]: nothing -> int {
 
     let parts = ($since | split row " ")
     let value = ($parts.0 | str replace "-" "" | into int)
-    if ($parts.1 | str starts-with "hour") {
+    let minutes = if ($parts.1 | str starts-with "hour") {
         $value * 60
     } else {
         $value
     }
+    if ($minutes < 1) or ($minutes > 1440) {
+        error make {msg: "Health-check window must be between 1 and 1440 minutes"}
+    }
+    $minutes
 }
 
 def check-http-probes [
@@ -899,16 +928,7 @@ def check-deployment-host [
         print -e (($journal.stdout + $journal.stderr) | str trim)
         $failures = $failures + 1
     } else {
-        let unexpected = (
-            $journal.stdout
-            | lines
-            | where {|line|
-                let trimmed = ($line | str trim)
-                let duplicate_dbus = ($line | str contains "Ignoring duplicate name")
-                let ssh_preauth_reset = (($line | str contains "kex_exchange_identification") and ($line | str contains "[preauth]"))
-                ($trimmed != "") and ($trimmed != "-- No entries --") and not $duplicate_dbus and not $ssh_preauth_reset
-            }
-        )
+        let unexpected = ($journal.stdout | unexpected-journal-lines)
         if ($unexpected | is-empty) {
             print $"[PASS] ($host.name): no unexpected priority 0..3 logs in the last ($since_minutes) minute\(s\)"
         } else {
@@ -1048,6 +1068,7 @@ def run-deployment-preflight []: nothing -> nothing {
         ".#checks.x86_64-linux.eval-tests"
         ".#checks.x86_64-linux.deployment-rollout"
         ".#checks.x86_64-linux.deployment-ssh-resilience"
+        ".#checks.x86_64-linux.deployment-health-ssh"
     ]
     print "[INFO] running executable deployment checks"
     ^nix --accept-flake-config build ...$executable_checks --no-link --print-build-logs

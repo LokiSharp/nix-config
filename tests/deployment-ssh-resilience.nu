@@ -25,6 +25,13 @@ let host = {
     targetPort: 2222
 }
 
+let preview = (ssh-command-with $host $boot_probe {|arguments|
+    assert (is-fallback-attempt $arguments) "pre-switch preview reused an SSH control socket"
+    assert (($arguments | last) == $boot_probe) "preview command changed"
+    {stdout: "boot", stderr: "", exit_code: 0}
+})
+assert ($preview.stdout == "boot") "preview result was not returned"
+
 let success = (ssh-command-with $host hostname {|arguments|
     assert (is-initial-attempt $arguments) "successful SSH command unexpectedly retried"
     {
@@ -38,6 +45,8 @@ assert ($success.exit_code == 0) "successful SSH result was not returned"
 assert (has-argument $initial_arguments "-p") "SSH port flag is missing"
 assert (has-argument $initial_arguments "2222") "configured SSH port is missing"
 assert (has-argument $initial_arguments "healthcheck@192.0.2.10") "SSH destination is missing"
+assert (has-argument $initial_arguments "-n") "health probes should not read from stdin"
+assert (has-argument $initial_arguments "-T") "health probes should not request a terminal"
 assert (has-argument $initial_arguments "hostname") "remote command is missing"
 assert (
     $initial_arguments | any {|argument|

@@ -449,6 +449,10 @@ in
         testConfig = nixosConfigurations.Test-NixOS.config;
       });
 
+      proxy-egress = pkgs.testers.runNixOSTest (import ../tests/proxy-egress.nix {
+        proxyConfig = nixosConfigurations.RackNerd-US-SJ.config;
+      });
+
       deployment-health-vm = pkgs.testers.runNixOSTest (import ../tests/deployment-health-vm.nix);
 
       deployment-health-ssh =

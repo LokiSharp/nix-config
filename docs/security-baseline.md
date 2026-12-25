@@ -117,6 +117,7 @@ done
 - `x86_64-linux/firewall-enabled`
 - `x86_64-linux/forward-firewall`
 - `x86_64-linux/public-ssh-port`
+- `x86_64-linux/proxy-egress`
 
 ### Test-NixOS 的家庭网隔离
 
@@ -137,6 +138,43 @@ sudo birdc 'show route export slk_ospf_v6 where ifname = "ens18"'
 
 在仓库中运行 `nix build --no-link .#checks.x86_64-linux.test-lan-isolation` 可在隔离虚拟机中验证双向转发和路由发布。
 本机进程发起的流量不经过 forward 链。如果 Test 本身失陷，保护同一局域网内的设备仍需在上游交换机或网关上分区并限制跨区访问。
+
+### VPS 代理出口
+
+六台 VPS 上的 sing-box 先解析域名，再按目的地址拒绝内网连接。独立的 nftables 表
+`inet proxy_egress` 通过 [套接字的用户身份](https://netfilter.org/projects/nftables/manpage.html)
+检查实际发包目的地，涵盖 TCP 和 UDP。规则适用于 `sing-box` 服务账号。
+入站代理客户端的回包和指定的系统、Tailscale DNS 解析器有单独例外。
+
+- 家庭私网、家庭公网 IPv6 前缀、回环、链路本地、常用云元数据地址、ZeroTier、Tailscale、DN42 和 Loki-Net 禁止主动访问。
+- 主机清单中各 VPS 公网地址的 SSH 端口也被限制。SSH 客户端若通过这些代理管理 VPS，需要改为直连或通过已有 VPN 登录。
+- 服务清空上游单元继承的[权限集合](https://man7.org/linux/man-pages/man5/systemd.exec.5.html)，只保留 `CAP_NET_BIND_SERVICE`。主机 root、其他账号和其他服务仍受各自策略约束。
+
+#### 本机 IPv6 前缀文件
+
+真实家庭公网前缀仅保存在各 VPS 的 `/var/lib/sing-box-egress/home-v6.nft`。
+目录和文件均由 root 持有，权限分别为 `0700` 和 `0600`。该目录只放受信任的 nftables 集合内容，
+不要在里面保存其他以 `.nft` 结尾的文件。缺少前缀文件或文件为空时，代理无法启动。
+
+下面用文档保留地址示意文件格式。实际部署需替换为网关当前委派的 IPv6 网段。
+
+```nft
+elements = { 2001:db8:1234:5600::/56 };
+```
+
+运营商更换前缀后，更新每台 VPS 上的文件。过渡期可同时列出旧、新前缀，用逗号分隔。
+先验证完整规则，再重载防火墙并在本机核对集合。不要将含真实地址的输出提交到 Git。
+
+```bash
+rules=$(sed -nE 's,^ExecReload=(.*/[^/]*-nftables-rules)$,\1,p' /etc/systemd/system/nftables.service)
+sudo nft --check --file "$rules" && sudo systemctl reload nftables
+sudo nft list set inet proxy_egress home6
+sudo nft list chain inet proxy_egress proxy_out
+systemctl show sing-box -p ActiveState -p NoNewPrivileges -p CapabilityBoundingSet
+```
+
+在仓库执行 `nix build --no-link .#checks.x86_64-linux.proxy-egress` 可在断网虚拟机中测试
+VLESS、Hysteria2、系统权限和 IPv4、IPv6 访问限制。测试凭据仅在虚拟机内生成。
 
 ### 公网暴露面检查
 

@@ -22,6 +22,10 @@ sudo swapon /swap/swapfile
 
 ## 3. 首次部署
 
+启用 sing-box 的节点需要先按[代理出口说明](../../docs/security-baseline.md#本机-ipv6-前缀文件)
+准备本机前缀文件。使用 impermanence 时确认文件已经写入持久化的 `/var/lib`，
+并验证目标系统可在 `/var/lib/sing-box-egress/home-v6.nft` 读取它。
+
 确保 SSH agent 已加载部署私钥，然后部署指定节点：
 
 ```console

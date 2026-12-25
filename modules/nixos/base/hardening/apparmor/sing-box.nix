@@ -17,13 +17,11 @@
         #include <abstractions/nameservice>
         #include <abstractions/openssl>
 
-        capability net_admin,
         capability net_bind_service,
-        capability net_raw,
 
         network inet,
         network inet6,
-        network raw,
+        network netlink raw,
 
         # Nix store
         ${mylib.apparmor.nixStoreRead}
@@ -49,7 +47,9 @@
         /var/lib/sing-box/** rw,
         /run/sing-box/** rw,
 
-        # Network sysctls
+        # Go runtime startup and listen backlog discovery.
+        owner /proc/[0-9]*/{cgroup,mountinfo} r,
+        /proc/sys/net/core/somaxconn r,
         /proc/sys/net/ipv4/ip_forward r,
         /proc/sys/net/ipv6/conf/all/forwarding r,
       }

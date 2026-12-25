@@ -1,5 +1,6 @@
 { config
 , lib
+, mylib
 , pkgs
 , ...
 }:
@@ -8,13 +9,16 @@ with lib;
 
 let
   cfg = config.modules.server.proxy;
+  egress = import ./proxy-egress.nix { inherit lib mylib; inherit (cfg) port; };
+  # Reset both lists inherited from the packaged unit before adding caps.
+  bindOnly = [ "" "CAP_NET_BIND_SERVICE" ];
 in
 {
   options.modules.server.proxy = {
     enable = mkEnableOption "Sing-box Proxy Server";
 
     port = mkOption {
-      type = types.int;
+      type = types.port;
       default = 443;
       description = "Port to listen on";
     };
@@ -37,9 +41,29 @@ in
   config = mkIf cfg.enable {
     modules.secrets.server.proxy.enable = true;
 
+    assertions = [{
+      assertion = config.networking.nftables.enable && config.networking.nftables.tables.proxy_egress.enable;
+      message = "The proxy requires its nftables egress policy.";
+    }];
+    networking = {
+      firewall = {
+        allowedTCPPorts = [ 80 cfg.port ];
+        allowedUDPPorts = [ cfg.port ];
+      };
+      nftables = {
+        tables.proxy_egress = egress.table;
+        # The build sandbox has no service accounts. At runtime nft looks up
+        # the local username because its numeric UID differs across hosts.
+        preCheckRuleset = ''
+          sed -i 's/meta skuid "sing-box" jump/meta skuid 65534 jump/' ruleset.conf
+        '';
+      };
+    };
+
     # Directly generate the full config via template to avoid redundancy
     sops.templates."sing-box.json" = {
       content = builtins.toJSON {
+        inherit (egress) route;
         log.level = cfg.logLevel;
         inbounds = [
           {
@@ -116,33 +140,30 @@ in
       "sing-box"
     ];
 
-    # Inject Template into the service
-    systemd.services.sing-box = {
-      serviceConfig = {
-        DynamicUser = lib.mkForce false;
-        User = lib.mkForce "sing-box";
-        AmbientCapabilities = [
-          "CAP_NET_BIND_SERVICE"
-          "CAP_NET_ADMIN"
-        ];
-        CapabilityBoundingSet = [
-          "CAP_NET_BIND_SERVICE"
-          "CAP_NET_ADMIN"
-        ];
-        ExecStart = lib.mkForce [
-          ""
-          "${pkgs.sing-box}/bin/sing-box run -c ${config.sops.templates."sing-box.json".path}"
-        ];
+    systemd = {
+      tmpfiles.rules = [ "d /var/lib/sing-box-egress 0700 root root -" ];
+      services.caddy.serviceConfig.Type = "simple";
+      services.sing-box = {
+        requires = [ "nftables.service" ];
+        after = [ "nftables.service" ];
+        # Keep the host firewall and SSH available even if the local prefix
+        # file is missing. Only the proxy needs this deployment input.
+        unitConfig.AssertFileNotEmpty = "/var/lib/sing-box-egress/home-v6.nft";
+        serviceConfig = {
+          DynamicUser = lib.mkForce false;
+          User = lib.mkForce "sing-box";
+          AmbientCapabilities = bindOnly;
+          CapabilityBoundingSet = bindOnly;
+          NoNewPrivileges = true;
+          RestrictNamespaces = true;
+          RestrictAddressFamilies = [ "AF_UNIX" "AF_INET" "AF_INET6" "AF_NETLINK" ];
+          ExecStart = lib.mkForce [
+            ""
+            "${pkgs.sing-box}/bin/sing-box run -c ${config.sops.templates."sing-box.json".path}"
+          ];
+        };
       };
     };
-
-    networking.firewall.allowedTCPPorts = [
-      80
-      cfg.port
-    ];
-    networking.firewall.allowedUDPPorts = [
-      cfg.port
-    ];
 
     services.caddy = {
       enable = true;
@@ -157,8 +178,6 @@ in
         };
       };
     };
-
-    systemd.services.caddy.serviceConfig.Type = "simple";
 
     # BBR Congestion Control
     boot.kernel.sysctl = {

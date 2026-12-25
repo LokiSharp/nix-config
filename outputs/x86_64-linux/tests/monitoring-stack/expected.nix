@@ -1,5 +1,10 @@
 _:
 {
+  monitoringBackendsLocal = true;
+  monitoringAuthRuntime = true;
+  monitoringSecretServerOnly = true;
+  homepageHealthOnly = true;
+  grafanaKeepsNativeLogin = true;
   alertDeliveryErrorsAlertConfigured = true;
   dormantClusterRulesDisabled = true;
   emailFailuresAlertConfigured = true;

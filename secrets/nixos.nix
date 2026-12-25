@@ -137,6 +137,12 @@ in
 
     (mkIf cfg.server.operation.enable {
       sops.secrets = {
+        "monitoring-password-hash" = mkIf (builtins.pathExists "${mysecrets}/server/monitoring-auth.yaml") {
+          sopsFile = "${mysecrets}/server/monitoring-auth.yaml";
+          key = "password_hash";
+          owner = "root";
+          mode = "0400";
+        };
         "grafana-admin-password" = {
           sopsFile = "${mysecrets}/server/grafana.yaml";
           key = "password";

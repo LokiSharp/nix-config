@@ -154,6 +154,7 @@ just smoke "-2 minutes"
 `LokiSharp` 和 `recovery_key`，其他接收者只包含实际声明使用该文件的主机。
 
 - LUKS 解锁密钥、Grafana、Cloudflare 和服务端 TLS 私钥仅授权 Server。Factorio 的两份 RCON 密码仍按主机分开，VM 可以读取这两份。
+- [监控入口](monitoring-runbook.md#监控入口和凭据)的密码只授权管理和恢复身份。Server 只接收 bcrypt 哈希，OVH 和 Homepage 无需凭据。
 - SMTP 授权 Server 和 OVH；代理凭据授权使用代理服务的 VPS。
 - WireGuard 和 BGP 文件按各节点的实际声明授权。
 - GPG 子密钥文件授权 MacbookAir；CA 私钥与已停用服务的归档文件仅保留管理和恢复身份。

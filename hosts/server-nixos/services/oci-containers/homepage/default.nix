@@ -30,11 +30,13 @@ in
       # https://github.com/louislam/uptime-kuma/wiki/Environment-Variables
       environment = {
         "HOMEPAGE_ALLOWED_HOSTS" = "homepage.slk.moe,127.0.0.1:54401";
+        NODE_EXTRA_CA_CERTS = "/etc/ssl/slk-ca.crt";
         # "PUID" = config.users.users.${user}.uid;
         # "PGID" = config.users.groups.${user}.gid;
       };
       volumes = [
         "${configDir}:/app/config"
+        "${../../../../../certs/ecc-ca.crt}:/etc/ssl/slk-ca.crt:ro"
       ];
       autoStart = true;
     };

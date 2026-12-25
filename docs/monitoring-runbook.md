@@ -16,7 +16,7 @@
              ▼
 VictoriaMetrics :9090
   ├─ 保存 30 天指标
-  └─ 接收本地抓取及允许的 remote write
+  └─ 由本机发起采集，Caddy 禁止远程写入
              │
              ▼
 vmalert
@@ -56,11 +56,42 @@ Grafana 面板是 “Public network by service”。单个服务的公网发送�
 
 内部入口：
 
-- Grafana：`http://grafana.slk.moe`
-- VictoriaMetrics：`http://prometheus.slk.moe`
-- Alertmanager：`http://alertmanager.slk.moe`
+- [Grafana](https://grafana.slk.moe/) 使用原有登录。
+- [VictoriaMetrics](https://prometheus.slk.moe/vmui/) 和 [Alertmanager](https://alertmanager.slk.moe/)
+  使用独立于 Grafana 的 `monitor` 账号，只在 HTTPS 下输入密码。
 
-这些服务本身也属于部署后健康检查范围。
+### 监控入口和凭据
+
+VictoriaMetrics 经 Caddy 只开放界面、查询和只读导出。即使登录也不能写入、删除、
+创建快照或重载配置。Alertmanager 登录后可以管理静默规则。Grafana 和 vmalert
+继续访问本机回环地址，部署健康检查也直接访问本机后端。
+
+免登录探针只接受来自指定对端的 GET 和 HEAD 请求，路径必须完全匹配且不带查询参数。
+OVH 通过 SLK 检查 VictoriaMetrics 的 `/health` 和 Alertmanager 的 `/-/healthy`。
+Homepage 从 Podman 固定地址 `10.88.0.250` 通过网关 `10.88.0.1` 检查前者。
+两个探针都不持有管理凭据。
+
+私有仓库的 `admin/monitoring-auth.yaml` 保存加密的 `password`，仅供管理和恢复身份读取。
+`server/monitoring-auth.yaml` 保存对应的 bcrypt `password_hash`。Server 只加载哈希，
+SOPS 更新运行时环境文件时会重启 Caddy。轮换时同步更新两份密文，使用
+[`caddy hash-password --algorithm bcrypt`](https://caddyserver.com/docs/caddyfile/directives/basic_auth)
+交互输入新密码。不要把密码放进命令参数或 URL。
+
+首次上线前先发布私有仓库变更，再在配置仓库运行 `just upp mysecrets` 更新锁文件。
+锁定输入缺少哈希文件时，两个入口只允许指定探针，其他请求返回 403。
+上线前运行 `nix build --no-link .#checks.x86_64-linux.monitoring-ingress`
+验证有凭据和缺凭据两种情况。若将来引入了其他写入方，先在本机检查
+`sum by (path) (increase(vm_http_requests_total{path=~".*write.*|.*import.*|.*push.*"}[30d]))`。
+
+上线后从普通客户端核对匿名请求返回 401。使用 `-u monitor` 让 curl 交互式读取密码，
+登录后查询应返回 200。再检查 OVH 的 `server-external-monitor.service` 和 Homepage 状态。
+在 Grafana 执行 `sum by (type) (up{type=~"node|disk"})`，与切换前的在线目标数对照。
+
+```console
+curl --cacert certs/ecc-ca.crt -sS -o /dev/null -w '%{http_code}\n' 'https://prometheus.slk.moe/api/v1/query?query=up'
+curl --cacert certs/ecc-ca.crt -sS -o /dev/null -w '%{http_code}\n' https://alertmanager.slk.moe/api/v2/receivers
+curl --cacert certs/ecc-ca.crt -sS -o /dev/null -w '%{http_code}\n' -u monitor 'https://prometheus.slk.moe/api/v1/query?query=up'
+```
 
 ## 通知与状态
 
@@ -472,8 +503,8 @@ just deploy-health <HostName>
 
 仓库保留 Kubernetes、etcd 和 Istio 告警规则模板，但仅在 `Server-NixOS` 启用
 `services.k3s` 时加载。目前没有节点启用 K3s，VictoriaMetrics 也没有相应指标，因此这些
-规则不会被 vmalert 评估。将来重新启用集群时，相关指标可以通过 VictoriaMetrics 的
-remote-write 入口进入，不要求在本文件中存在本地 scrape job。
+规则不会被 vmalert 评估。将来重新启用集群时，优先增加本地采集任务。
+如需远程写入，应单独配置经过认证且限定来源的 HTTPS 写入入口。
 
 排查顺序：
 

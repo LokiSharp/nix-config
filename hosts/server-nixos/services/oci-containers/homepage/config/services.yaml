@@ -18,7 +18,7 @@
         icon: prometheus.svg
         href: https://prometheus.slk.moe
         description: Monitoring - Prometheus
-        siteMonitor: https://prometheus.slk.moe
+        siteMonitor: https://prometheus.slk.moe/health
 
 - Homelab Applications:
     - Gitea:

@@ -4,7 +4,7 @@
     enable = true;
     listenAddress = "127.0.0.1";
     port = 9093;
-    webExternalUrl = "http://alertmanager.slk.moe";
+    webExternalUrl = "https://alertmanager.slk.moe";
     logLevel = "info";
 
     environmentFile = config.sops.templates."alertmanager-env".path;

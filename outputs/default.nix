@@ -368,6 +368,31 @@ in
         touch $out
       '';
 
+      monitoring-ingress =
+        let
+          server = nixosConfigurations.Server-NixOS;
+          caddy = server.config.services.caddy;
+          # Exercise both states even when the locked secrets input predates
+          # monitoring auth. Neither test reads a production credential.
+          testConfig = mysecrets: (server.extendModules {
+            specialArgs = { inherit mysecrets; };
+          }).config.services.caddy.configFile;
+        in
+        pkgs.runCommand "monitoring-ingress"
+          {
+            nativeBuildInputs = [
+              caddy.package
+              pkgs.curl
+              pkgs.openssl
+              pkgs.shellcheck
+            ];
+          } ''
+          shellcheck ${../tests/monitoring-ingress.sh}
+          bash ${../tests/monitoring-ingress.sh} ${testConfig ../ci/mysecrets} auth
+          bash ${../tests/monitoring-ingress.sh} ${testConfig ../ci} deny
+          touch $out
+        '';
+
       public-network-accounting =
         let
           collector = nixosConfigurations.Test-NixOS.config.systemd.services.public-network-accounting.serviceConfig.ExecStart;

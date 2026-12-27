@@ -255,13 +255,27 @@ just smoke "-2 minutes"
 - LUKS 解锁密钥、Grafana、Cloudflare 和服务端 TLS 私钥仅授权 Server。Factorio 的两份 RCON 密码仍按主机分开，VM 可以读取这两份。
 - [监控入口](monitoring-runbook.md#监控入口和凭据)的密码只授权管理和恢复身份。Server 只接收 bcrypt 哈希，OVH 和 Homepage 无需凭据。
 - SMTP 授权 Server 和 OVH；代理凭据授权使用代理服务的 VPS。
-- WireGuard 和 BGP 文件按各节点的实际声明授权。
+- 在路由节点中，只有 Vultr-JP 接收 `server/wg-priv.yaml` 和 `server/bird-bgp-password.yaml`。
+  前者供日本的两条 DN42 隧道使用，后者供 Vultr 上游 BGP 使用。MoeDove-TPE 使用独立的
+  `server/moedove-bgp.yaml`。Test 通过持久化主机身份读取自己的 Factorio RCON 密码。
 - GPG 子密钥文件授权 MacbookAir；CA 私钥与已停用服务的归档文件仅保留管理和恢复身份。
 - 每份 healthcheck SSH 私钥只授权对应的 VM-NixOS 或 MacbookAir，以及管理和恢复身份。轮换流程见[部署文档](deployment-rollout.md#健康检查密钥轮换)。
 
 新增秘密消费者时，必须同时更新接收者规则和文件元数据，并验证目标节点可解密。
-移除接收者时还应轮换 SOPS 数据密钥；这不等于轮换文件内的密码或网络私钥。
-历史 Git 版本仍受旧授权保护，收紧最新版本不能撤回此前的访问。
+移除接收者时按 [SOPS 密钥管理说明](https://getsops.io/docs/usage/key-management/)轮换文件数据密钥。
+旧 Git 提交和旧系统代仍可能含有原接收者能解密的密文。若需使旧凭据失效，还要和对等方协调更换实际的网络私钥或密码。
+
+### 路由凭据变更验收
+
+将新凭据声明放在使用它的主机模块中。新增外部隧道的机器应使用独立私钥和独立密文，
+不要复用其他节点的 WireGuard 私钥。仅参与内部路由无需领取外部隧道或上游口令。
+
+- `just test` 的 `routing-secrets` 检查两份文件的目标主机、BGP 模板和实际引用。
+- 用私库输入运行 `nix build --no-link .#checks.x86_64-linux.secrets-schema .#checks.x86_64-linux.secrets-manifests`，
+  检查首条匹配的 SOPS 创建规则、现有密文接收者及安装清单。公共 CI 使用占位文件，无法代替私库授权检查。
+- 部署后核对 `/run/secrets` 及 `/run/secrets.d` 各代中的文件名，确认闲置私钥、口令和渲染模板已移除。
+  通过 `wg show interfaces`、`birdc show protocols` 和 `just deploy-health` 复查隧道、路由和服务。
+  回退到变更前的系统代可能恢复旧分发范围。
 
 ## 回滚
 

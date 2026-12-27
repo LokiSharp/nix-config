@@ -22,17 +22,7 @@ let
         # host specific
         "hosts/${hostNameLower}"
       ])
-      ++ [
-        {
-          modules.secrets = {
-            server = {
-              dn42.enable = true;
-              loki-net.enable = true;
-            };
-            impermanence.enable = true;
-          };
-        }
-      ];
+      ++ [{ modules.secrets.impermanence.enable = true; }];
     home-modules = map mylib.relativeToRoot [
       "home/linux/core.nix"
     ];

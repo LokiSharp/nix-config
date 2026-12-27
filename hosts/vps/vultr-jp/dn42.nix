@@ -1,5 +1,10 @@
-_:
+{ mysecrets, ... }:
 {
+  sops.secrets.wg-priv = {
+    sopsFile = "${mysecrets}/server/wg-priv.yaml";
+    key = "key";
+  };
+
   services.dn42 = {
     sunnet = {
       remoteASN = 4242423088;

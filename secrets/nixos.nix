@@ -16,7 +16,7 @@ let
     || cfg.server.operation.enable
     || cfg.server.webserver.enable
     || cfg.server.storage.enable
-    || cfg.server.dn42.enable
+    || cfg.server.smtp.enable
     || cfg.server.proxy.enable;
 
   noaccess = {
@@ -60,15 +60,15 @@ in
       smtp.enable = mkEnableOption "SMTP credentials for independent notification services";
       webserver.enable = mkEnableOption "NixOS Secrets for Web Servers(contains tls cert keys)";
       storage.enable = mkEnableOption "NixOS Secrets for HDD Data's LUKS Encryption";
-      dn42.enable = mkEnableOption "NixOS Secrets for DN42";
-      loki-net.enable = mkEnableOption "NixOS Secrets for Loki-Net";
       proxy.enable = mkEnableOption "NixOS Secrets for Proxy";
     };
 
     impermanence.enable = mkEnableOption "whether use impermanence and ephemeral root file system";
   };
 
-  config = mkIf (cfg.desktop.enable || enabledServerSecrets) (mkMerge [
+  # Service modules can declare their own secrets. Test still needs its
+  # persistent host identity for Factorio even without any routing secrets.
+  config = mkIf (cfg.desktop.enable || enabledServerSecrets || cfg.impermanence.enable) (mkMerge [
     {
       environment.systemPackages = [
         pkgs.sops
@@ -195,36 +195,6 @@ in
           source = config.sops.secrets."luks-crypt-key".path;
           mode = "0400";
           user = "root";
-        };
-      };
-    })
-
-    (mkIf cfg.server.dn42.enable {
-      sops.secrets = {
-        "wg-priv" = {
-          sopsFile = "${mysecrets}/server/wg-priv.yaml";
-          key = "key";
-        };
-      };
-    })
-
-    (mkIf cfg.server.loki-net.enable {
-      sops = {
-        secrets = {
-          "bird-bgp-password" = {
-            sopsFile = "${mysecrets}/server/bird-bgp-password.yaml";
-            key = "password";
-          };
-        };
-        templates = {
-          "bird-bgp-password.conf" = {
-            content = ''
-              authentication md5;
-              password "${config.sops.placeholder."bird-bgp-password"}";
-            '';
-            mode = "0400";
-            owner = "bird";
-          };
         };
       };
     })

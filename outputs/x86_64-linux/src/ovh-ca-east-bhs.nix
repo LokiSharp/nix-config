@@ -26,10 +26,7 @@ let
         {
           modules = {
             secrets = {
-              server = {
-                dn42.enable = true;
-                smtp.enable = true;
-              };
+              server.smtp.enable = true;
               impermanence.enable = true;
             };
             monitoring.externalServer = {

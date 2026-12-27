@@ -18,16 +18,12 @@ root 从 `myvars.sshAuthorizedKeys` 读取管理员公钥。单独添加到某�
 在目标机用 `sshd -T -C user=healthcheck,host=localhost,addr=127.0.0.1` 查看
 `ForceCommand`、`AuthorizedKeysFile`、`DisableForwarding` 和 `PermitTTY` 的生效值。
 
-回归测试：
+修改 SSH 或 sudo 策略后，在 Linux 部署端运行[管理权限检查](deployment-rollout.md#普通用户与-root-检查)。
 
 ```bash
-just test
+just eval-test openssh-hardening deployment-health-privilege
+just check deployment-health-ssh deployment-health-vm
 ```
-
-相关 eval test：
-
-- `x86_64-linux/openssh-hardening`
-- `x86_64-linux/deployment-health-privilege`
 
 ## Nix 守护进程权限
 
@@ -147,7 +143,7 @@ Server-NixOS 只为声明的 Podman 客户端开放以下路径。两座网桥�
 [同桥二层通信](https://docs.kernel.org/networking/bridge.html#bridge-netfilter)不经过普通 inet 转发链，
 新增不受信任的容器应分配到独立网桥。使用宿主机网络的容器也不受这些网桥规则约束。
 
-运行 `nix build --no-link .#checks.x86_64-linux.network-boundaries .#checks.x86_64-linux.test-lan-isolation`
+运行 `just check network-boundaries test-lan-isolation`
 可在隔离虚拟机中复测。部署后在日本节点核对 `birdc show protocols` 和两条隧道的邻接情况，
 在 Server 核对 Homepage 的四项检查、Sub2API 健康页、Redis 与 PostgreSQL 连接。
 通过 `sudo nft list table inet filter` 查看各条丢弃规则的计数，避免清空 Netavark 或流量统计的动态表。
@@ -169,7 +165,7 @@ sudo birdc 'show route export slk_ospf_v4 where ifname = "ens18"'
 sudo birdc 'show route export slk_ospf_v6 where ifname = "ens18"'
 ```
 
-在仓库中运行 `nix build --no-link .#checks.x86_64-linux.test-lan-isolation` 可在隔离虚拟机中验证双向转发和路由发布。
+在仓库中运行 `just check test-lan-isolation` 可在隔离虚拟机中验证双向转发和路由发布。
 本机进程发起的流量不经过 forward 链。如果 Test 本身失陷，保护同一局域网内的设备仍需在上游交换机或网关上分区并限制跨区访问。
 
 ### VPS 代理出口
@@ -206,7 +202,7 @@ sudo nft list chain inet proxy_egress proxy_out
 systemctl show sing-box -p ActiveState -p NoNewPrivileges -p CapabilityBoundingSet
 ```
 
-在仓库执行 `nix build --no-link .#checks.x86_64-linux.proxy-egress` 可在断网虚拟机中测试
+在仓库执行 `just check proxy-egress` 可在断网虚拟机中测试
 VLESS、Hysteria2、系统权限和 IPv4、IPv6 访问限制。测试凭据仅在虚拟机内生成。
 
 ### 公网暴露面检查
@@ -270,8 +266,8 @@ just smoke "-2 minutes"
 将新凭据声明放在使用它的主机模块中。新增外部隧道的机器应使用独立私钥和独立密文，
 不要复用其他节点的 WireGuard 私钥。仅参与内部路由无需领取外部隧道或上游口令。
 
-- `just test` 的 `routing-secrets` 检查两份文件的目标主机、BGP 模板和实际引用。
-- 用私库输入运行 `nix build --no-link .#checks.x86_64-linux.secrets-schema .#checks.x86_64-linux.secrets-manifests`，
+- `just eval-test routing-secrets` 检查两份文件的目标主机、BGP 模板和实际引用。
+- 用私库输入运行 `just check secrets-schema secrets-manifests`，
   检查首条匹配的 SOPS 创建规则、现有密文接收者及安装清单。公共 CI 使用占位文件，无法代替私库授权检查。
 - 部署后核对 `/run/secrets` 及 `/run/secrets.d` 各代中的文件名，确认闲置私钥、口令和渲染模板已移除。
   通过 `wg show interfaces`、`birdc show protocols` 和 `just deploy-health` 复查隧道、路由和服务。

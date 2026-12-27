@@ -7,6 +7,7 @@
 set shell := ["nu", "-c"]
 
 utils_nu := absolute_path("utils.nu")
+nix_system := arch() + "-" + if os() == "macos" { "darwin" } else { os() }
 
 ############################################################################
 #
@@ -26,7 +27,49 @@ install-hooks:
   git config --local core.hooksPath .githooks
   echo "[PASS] Git hooks enabled from .githooks"
 
-# Run eval tests
+# List flake checks or build the named checks together, e.g. just check monitoring-rules
+[group('nix')]
+[positional-arguments]
+check *names:
+  #!/usr/bin/env nu
+  def main [...names: string] {
+    let checks = '.#checks.{{nix_system}}'
+    if ($names | is-empty) {
+      ^nix eval --raw $checks --apply 'attrs: builtins.concatStringsSep "\n" (builtins.attrNames attrs) + "\n"'
+      return
+    }
+    let targets = ($names | each {|name| $"($checks).($name)" })
+    ^nix build --no-link ...$targets
+  }
+
+# List evaluation tests or run only the named tests, e.g. just eval-test node-exporter-alerts
+[group('nix')]
+[positional-arguments]
+eval-test *names:
+  #!/usr/bin/env nu
+  def main [...names: string] {
+    let tests = '.#evalTestResults.{{nix_system}}'
+    if ($names | is-empty) {
+      ^nix eval --raw $tests --apply 'attrs: builtins.concatStringsSep "\n" (builtins.attrNames attrs) + "\n"'
+      return
+    }
+    # Restrict names before embedding them in the Nix expression. Evaluate all selections in one process.
+    let selected = ($names | each {|name|
+      if $name !~ '^[a-zA-Z0-9_-]+$' { error make {msg: $"Invalid test name: ($name)"} }
+      $name | to json --raw
+    } | str join ' ')
+    let run = 'tests: builtins.concatStringsSep "" (map (name:
+      if tests.${name}.passed then "[PASS] ${name}\n" else throw "[FAIL] ${name}"
+    ) [ ' + $selected + ' ])'
+    ^nix eval --raw $tests --apply $run
+  }
+
+# Evaluate all flake outputs without building checks
+[group('nix')]
+flake-check:
+  nix flake check --all-systems --no-build --show-trace
+
+# Run all evaluation tests across all systems
 [group('nix')]
 test:
   #!/usr/bin/env bash

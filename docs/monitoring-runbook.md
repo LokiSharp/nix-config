@@ -79,7 +79,7 @@ SOPS 更新运行时环境文件时会重启 Caddy。轮换时同步更新两份
 
 首次上线前先发布私有仓库变更，再在配置仓库运行 `just upp mysecrets` 更新锁文件。
 锁定输入缺少哈希文件时，两个入口只允许指定探针，其他请求返回 403。
-上线前运行 `nix build --no-link .#checks.x86_64-linux.monitoring-ingress`
+上线前运行 `just check monitoring-ingress`
 验证有凭据和缺凭据两种情况。若将来引入了其他写入方，先在本机检查
 `sum by (path) (increase(vm_http_requests_total{path=~".*write.*|.*import.*|.*push.*"}[30d]))`。
 
@@ -551,15 +551,15 @@ Silence 应使用尽可能精确的 matcher，例如 `alertname` 加 `host`，�
 - etcd 模板：`hosts/server-nixos/services/monitoring/alert_rules/etcd_embedded-exporter.yml`
 - Istio 模板：`hosts/server-nixos/services/monitoring/alert_rules/istio_embedded-exporter.yml`
 
-修改后运行：
+修改规则后用 `promtool` 检查全部规则文件，并按[修改类型](deployment-rollout.md#按修改类型选择检查)运行相关求值测试。
 
 ```console
-just fmt
-just test
+just check monitoring-rules
 ```
 
-先部署 Test 验证节点侧 exporter，再部署 `Server-NixOS` 使中心规则生效。完整发布顺序参见
-[金丝雀部署与健康检查](deployment-rollout.md)。
+- 只改已启用的中心规则时，运行 `just Server-NixOS` 和 `just deploy-health Server-NixOS`，确认 vmalert 已加载新规则且求值无错误。
+- 同时改节点 exporter 时，先在受影响的代表节点验证新指标，优先选择 Test。分批更新相关节点，确认指标上报后再发布依赖这些指标的中心规则。
+- 只改尚未启用的规则模板时，检查通过即可，无需部署。
 
 ## I/O、审计和应用盘
 

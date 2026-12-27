@@ -2,6 +2,50 @@
 
 仓库使用 `utils.nu` 中的 Nushell 函数统一执行远程部署和验收。部署清单没有手写节点地址：SSH 目标来自 Colmena，角色、功能、网络地址和必检服务来自 NixOS 配置与 `host.nix` 元数据。
 
+## 按修改类型选择检查
+
+先找出受影响的主机和服务，再按下表选择检查。多类改动一起发布时合并相关检查，按风险最高的一项安排部署。
+例如，`flake.lock` 只更新 `mysecrets` 时按密钥分发检查，更新基础包集影响多种角色时扩大求值和构建范围。
+耗时按缓存正常的情况估算。首次构建和虚拟机测试可能更久，验收通过才能继续。
+
+| 修改类型 | 部署前检查 | 部署范围与验收 | 参考耗时 |
+| --- | --- | --- | --- |
+| 纯文档，未被构建引用 | `git diff --check HEAD`，核对链接、锚点和命令 | 无需手动跑 Nix 测试或部署 | — |
+| 普通配置，如单机日志保留天数 | 跑对应求值测试，如 `just eval-test log-retention`。缺少测试时直接求值目标配置项 | 只切换受影响主机，检查健康状态和配置是否生效 | 1–3 分钟 |
+| 单机服务，如中心告警规则 | 跑相关求值测试和服务专用检查，部署命令负责构建系统 | 只部署该节点，检查健康状态并验证实际功能，如规则加载和求值 | 2–5 分钟 |
+| 多机共享模块，如节点 exporter | 按受影响角色选测试，每种角色核对一台代表机的配置 | 先验收一台，再分批部署其余受影响节点 | 5–10 分钟 |
+| 公共基础模块、跨平台输出或大范围依赖升级 | 跑 `just test` 和 `just flake-check`，构建受影响平台的代表配置 | 按实际影响范围发布，NixOS 全网变更用 `just deploy-all`，Darwin 单独验证 | 视构建量而定 |
+| SSH、sudo、防火墙、路由、密钥、内核或启动配置 | 跑完整的相关专项检查，记录部署前状态，确认备用管理入口和回滚方案 | 单台先行，每批验证管理连接和变更目标后再继续 | 10–15 分钟 |
+
+### 选择专项检查
+
+`just eval-test` 列出本机平台的求值测试，`just check` 列出构建检查。带名称时只执行选中的项目。
+例如[修改主机告警规则](monitoring-runbook.md#修改告警规则)后，在 Linux 部署端运行以下两条命令。
+
+```console
+just eval-test node-exporter-alerts
+just check monitoring-rules
+```
+
+同类项目用空格分隔，一次交给 Nix 执行。例如 `just check secrets-schema secrets-manifests`。
+求值测试结果为 `false`、名称不存在或构建失败都会返回非零退出码。构建检查使用 `--no-link`，保留现有的 `result` 链接。
+
+- 改**部署顺序**时跑 `deployment-rollout`，改 **SSH 重试**时跑 `deployment-ssh-resilience`。只改客户端逻辑且目标系统未变时，无需切换节点。
+- 改**健康检查命令**时跑 `deployment-health-ssh`。改 **SSH 或 sudo 策略**时同时跑 `deployment-health-ssh` 和 `deployment-health-vm`。保留现有会话，用新连接分别验证管理员和健康检查账号。
+- 改**网络策略**时，按范围选择 `network-boundaries`、`test-lan-isolation`、`proxy-egress` 或 `loki-net-ibgp-export`。按[安全基线](security-baseline.md)验证应放行和应拒绝的流量，涉及路由时核对邻接与导出前缀。
+- 改**密钥分发**时，用锁定的私库输入检查密文和安装清单。路由凭据另跑 `just eval-test routing-secrets`，按[路由凭据变更验收](security-baseline.md#路由凭据变更验收)确认授权节点能使用凭据，撤权节点不再保留旧文件。
+
+### 控制部署范围和重复检查
+
+代码、输入和目标配置相同时，**部署前的同一项测试只手动跑一次**。提交前后内容一致时无需重复全套测试。每批切换后仍需验收实际运行状态。
+输入或配置改变、检查失败或结果不确定时重跑相关项。保留 Git hooks 和部署命令自带的检查，已覆盖的项目无需提前手动再跑。
+[GitHub Actions](../.github/workflows/flake_evaltests.yml) 负责公共样例回归，无法验证私库的实际授权。
+
+- **单机发布**用 `just --list` 查对应命令。例如 `just Server-NixOS` 自带重启预检和构建，切换后需另跑 `just deploy-health Server-NixOS` 和服务功能检查。
+- **部分节点发布**优先选能覆盖改动的 `Test-NixOS`，否则选一台受影响的代表机。首台通过后，每批建议并行部署至多两台相互独立的节点，再用 `just deploy-health` 加该批主机名验收。
+- **全网发布**直接用 `just deploy-all`，无需提前跑 `just deploy-test`。Test 通过后，其余节点默认并行度为 2，全部切换后统一验收。需要逐批验收时，使用单机命令分批执行。
+- **高风险变更**在切换前用 `just deploy-health` 指定目标机记录基线。涉及内核或启动配置时，先用 `just deploy-plan` 汇总所有目标，告知需要重启的节点并确认后再切换。检查失败、管理连接异常或出现意外变化时停止扩大发布，对照基线排查，必要时按[回滚说明](security-baseline.md#回滚)恢复。
+
 ## 部署前查看重启需求
 
 在工作区有未提交改动时也能预览。省略主机名会检查全部节点。
@@ -64,13 +108,15 @@ just deploy-test
 just deploy-all
 ```
 
-`deploy-test` 和 `deploy-all` 默认先执行：
+`deploy-test` 和 `deploy-all` 默认先做全平台求值，再构建四项 Linux 检查
+`eval-tests`、`deployment-rollout`、`deployment-ssh-resilience` 和 `deployment-health-ssh`。
+需要单独排查求值问题时可运行以下命令。
 
 ```console
-nix flake check --all-systems --no-build --show-trace
+just flake-check
 ```
 
-实际部署要求 Git 工作区干净。请先提交或暂存修改，避免 Colmena 部署一个无法追溯的工作树快照。只读的 `deploy-health` 不受此限制。
+部署前应保持 Git 工作区干净。提交本次改动，用 `git stash` 收起无关修改。`deploy-test` 和 `deploy-all` 会强制检查工作区，只读的 `deploy-health` 不受此限制。
 
 `deploy-all` 随后的顺序固定为：
 
@@ -138,9 +184,9 @@ AppArmor、audit、内核或服务产生的其他高优先级日志仍会阻止�
 `deployment-health-root` 由 Nix 生成到不可变 store 路径，只接受上述固定动作和 1–1440 分钟的日志窗口。sudoers 仅允许 `healthcheck` 执行该 helper，不允许它执行任意 root 命令。所有提权调用都使用 `sudo -n`，配置错误时立即失败，不会询问或保存密码。
 
 修改健康检查命令时同步更新 `modules/nixos/base/health/ssh-command.nix` 和 `utils.nu`。
-发布前执行 `nix build --no-link .#checks.x86_64-linux.deployment-health-ssh`，
+发布前执行 `just check deployment-health-ssh`，
 它会逐机检查 sshd 生效设置，模拟现有发布客户端，并验证未登记的请求被拒绝。
-修改 SSH 或 sudo 策略时，另运行 `nix build --no-link .#checks.x86_64-linux.deployment-health-vm`。
+修改 SSH 或 sudo 策略时，另运行 `just check deployment-health-vm`。
 该测试只在临时虚拟机内生成密钥，通过真实 SSH 验证管理员登录、健康检查、日志脱敏及拒绝场景。
 切换后用新连接执行 `just deploy-plan Test-NixOS` 和 `just deploy-health Test-NixOS`。
 若本地清单与目标系统的服务或 URL 已不同，先确认双方部署版本，再检查限制程序。
@@ -164,7 +210,7 @@ nu -c 'use ./utils.nu *; deployment-health --since "-1 hour" Test-NixOS'
 nu -c 'use ./utils.nu *; deployment-test --skip-check --parallel 2'
 ```
 
-`--skip-check` 只适合已经单独执行过完整 flake 检查的情况。完整发布时应优先保留默认预检。
+`--skip-check` 会同时跳过全平台求值和上述四项 Linux 检查。仅在同一版本和输入已单独通过全部这些检查时使用。完整发布时应优先保留默认预检。
 
 ## 首次启用专用健康检查密钥
 

@@ -76,23 +76,20 @@ just install-hooks
 
 ## 检查
 
-格式化 Nix 文件：
+日常改动先[按修改类型选择检查](docs/deployment-rollout.md#按修改类型选择检查)，只验证相关模块和受影响的主机。
+纯文档改动核对差异、链接和命令即可，无需部署。
 
-```console
-just fmt
-```
+| 目的 | 命令 |
+| --- | --- |
+| 格式化 Nix 文件 | `just fmt` |
+| 查看可用的求值测试和构建检查 | `just eval-test` 和 `just check` |
+| 只运行指定求值测试 | `just eval-test node-exporter-alerts` |
+| 构建一项或多项检查 | `just check monitoring-rules` 或 `just check secrets-schema secrets-manifests` |
+| 运行所有平台的全部求值测试 | `just test` |
+| 求值全部 flake 输出，跳过构建 | `just flake-check` |
 
-运行全部求值测试：
-
-```console
-just test
-```
-
-评估全部 flake 输出：
-
-```console
-nix flake check --all-systems --no-build --show-trace
-```
+`just eval-test` 和 `just check` 默认使用本机平台，均可一次指定多个名称。
+在 Mac 上查看 Linux 检查可用 `just nix_system=x86_64-linux check`，实际构建需要对应平台的构建机。
 
 检查指定节点或全部节点的当前状态，不修改远端配置：
 
@@ -103,12 +100,17 @@ just deploy-health
 
 ## 部署
 
-可先用 `just deploy-plan` 只读预览全部节点的重启需求，也可以指定节点。
-日常发布使用金丝雀流程。
+可用 `just deploy-plan` 只读预览全部节点的重启需求，也可以指定节点。
+单机发布后单独验收，例如只改 `Server-NixOS` 上的服务时执行以下两步。
 
 ```console
-just deploy-plan Test-NixOS VM-NixOS
-just deploy-test
+just Server-NixOS
+just deploy-health Server-NixOS
+```
+
+只发布 Test 用 `just deploy-test`。全网发布直接执行以下命令，已包含 Test 验收。
+
+```console
 just deploy-all
 ```
 
@@ -116,10 +118,7 @@ just deploy-all
 本次变更需要重启时会暂停确认，默认取消。确认后只部署，重启时间另行安排。
 只有 Test 完全通过后才部署其余节点，最后执行全节点健康检查。部署要求 Git 工作区干净。
 
-单节点调试命令可以通过 `just --list` 查看；正式全量发布优先使用 `deploy-all`，避免绕过
-Test 金丝雀。
-
-完整流程和检查内容参见
+单节点命令可以通过 `just --list` 查看。分批发布和专项检查参见
 [金丝雀部署与健康检查](docs/deployment-rollout.md)。
 
 ## Secrets

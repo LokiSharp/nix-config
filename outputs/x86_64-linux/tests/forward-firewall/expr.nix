@@ -18,26 +18,19 @@ lib.mapAttrs
           [ ]
         else
           [ (lib.head lines) ] ++ takeUntilChainEnd (lib.tail lines);
-      inputSections = lib.splitString "chain input {" ruleset;
-      inputLines =
-        if lib.length inputSections == 2 then
-          lib.filter
-            (
-              line: line != "" && !lib.hasPrefix "#" line
-            )
-            (map lib.trim (takeUntilChainEnd (lib.splitString "\n" (lib.last inputSections))))
-        else
-          [ ];
-      forwardSections = lib.splitString "chain forward {" ruleset;
-      forwardLines =
-        if lib.length forwardSections == 2 then
-          lib.filter
-            (
-              line: line != "" && !lib.hasPrefix "#" line
-            )
-            (map lib.trim (takeUntilChainEnd (lib.splitString "\n" (lib.last forwardSections))))
-        else
-          [ ];
+      chainLines = chain:
+        let
+          sections = lib.splitString "chain ${chain} {" ruleset;
+        in
+        lib.optionals (lib.length sections == 2)
+          (lib.filter (line: line != "" && !lib.hasPrefix "#" line)
+            (map lib.trim (takeUntilChainEnd (lib.splitString "\n" (lib.last sections)))));
+      inputLines = chainLines "input";
+      forwardLines = chainLines "forward";
+      beforeState = lines: lib.take (lib.lists.findFirstIndex (lib.hasPrefix "ct state {") 0 lines) lines;
+      earlyInput = beforeState inputLines;
+      earlyForward = beforeState forwardLines;
+      dn42Peers = config.services.dn42 or { };
     in
     {
       dropsInvalidTraffic = hasRule "ct state invalid drop";
@@ -95,7 +88,37 @@ lib.mapAttrs
         else
           !(builtins.elem ''iifname "zt-slk0" accept'' forwardLines)
           && !(builtins.elem ''oifname "zt-slk0" accept'' forwardLines);
-      dn42Scoped = !host.networks.dn42.enable || hasRule ''iifname "dn42-*" accept'';
+      dn42Scoped =
+        !(hasRule ''iifname "dn42-*" accept'')
+        && !(hasRule ''oifname "dn42-*" accept'')
+        && (!host.networks.dn42.enable || (
+          builtins.elem ''iifname "dn42-*" counter drop'' earlyInput
+          && builtins.elem ''iifname "dn42-*" counter drop'' earlyForward
+          && builtins.elem ''oifname "dn42-*" counter drop'' earlyForward
+        ));
+      dn42PeerRules =
+        let
+          actual = lib.filter (lib.hasInfix "tcp dport 179") (chainLines "dn42_input");
+          expected = lib.concatLists (lib.mapAttrsToList
+            (peerName: peer:
+              let
+                a = peer.addressing;
+                rule = family: remote: local: lib.optional (remote != null && local != null)
+                  ''iifname "dn42-${peerName}" ${family} saddr ${remote} ${family} daddr ${local} tcp dport 179 accept'';
+              in
+              rule "ip" a.peerIPv4 a.myIPv4
+              ++ rule "ip6" a.peerIPv6 a.myIPv6
+              ++ rule "ip6" a.peerIPv6LinkLocal a.myIPv6LinkLocal)
+            dn42Peers);
+        in
+        lib.sort builtins.lessThan actual == lib.sort builtins.lessThan expected
+        && (dn42Peers == { } || (
+          lib.any (lib.hasSuffix "jump dn42_input") earlyInput
+          && lib.any (lib.hasSuffix "jump dn42_from_peer") earlyForward
+          && lib.any (lib.hasSuffix "jump dn42_from_slk") earlyForward
+          && hasRule "ip6 saddr @dn42_exclude6 counter drop"
+          && hasRule "ip6 daddr @dn42_exclude6 counter drop"
+        ));
       noBlanketTailscaleAccess =
         !(hasRule ''iifname "tailscale0" accept'')
         && !(hasRule ''oifname "tailscale0" accept'');
@@ -106,7 +129,16 @@ lib.mapAttrs
           && hasRule ''iifname "zt-slk0" udp dport ${toString config.services.tailscale.port} drop''
         );
       lokiNetScoped = !host.networks.loki-net.enable || hasRule "ip6 saddr 2a0e:aa07:e220::/44 accept";
-      podmanScoped = !(config.virtualisation.podman.enable or false) || hasRule ''iifname "podman*" accept'';
+      podmanScoped =
+        !(hasRule ''iifname "podman*" accept'')
+        && !(hasRule ''oifname "podman*" ct status dnat accept'')
+        && (!config.virtualisation.podman.enable || (
+          builtins.elem ''iifname "podman*" jump podman_input'' earlyInput
+          && builtins.elem ''iifname "podman*" jump podman_out'' earlyForward
+          && builtins.elem ''oifname "podman*" counter drop'' earlyForward
+          && lib.all (chain: lib.last (chainLines chain) == "counter drop") [ "podman_input" "podman_out" ]
+          && lib.sort builtins.lessThan config.networking.nftables.podmanHttpsClients == [ "10.88.0.250" "10.89.0.250" ]
+        ));
       preservesDynamicTables = !config.networking.nftables.flushRuleset;
     }
   )

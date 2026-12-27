@@ -58,7 +58,7 @@ in
     && appEnv.DATABASE_SSLMODE == "require"
     && builtins.elem "--ip=10.89.0.250" app.extraOptions
     && lib.hasInfix "10.89.0.250/32" postgres.authentication
-    && lib.hasInfix "ip saddr 10.89.0.250 ip daddr 10.89.0.1 tcp dport" config.networking.nftables.extraInputRules;
+    && lib.hasInfix "ip saddr 10.89.0.250 ip daddr 10.89.0.1 tcp dport" config.networking.nftables.podmanInputRules;
   redisIsInternal = (appEnv.REDIS_HOST or "") == "sub2api-redis";
   allImagesPinnedByDigest = lib.all
     (container: builtins.match "[^@]+@sha256:[0-9a-f]{64}" container.image != null)

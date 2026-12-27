@@ -5,6 +5,8 @@
 }:
 let
   configLib = mylib.withConfig config;
+  inherit (config.networking.nftables) earlyInputRules earlyForwardRules;
+  beforeDefaults = rules: lib.optionalString (rules != "") (lib.trim rules + "\n    ");
   # Apply these drops before established traffic and all service-specific
   # accepts. Interface names also cover changing IPv6 prefixes.
   forwardGuards = lib.concatStringsSep "\n    " (
@@ -29,6 +31,16 @@ let
 in
 {
   options.networking.nftables = {
+    earlyInputRules = lib.mkOption {
+      type = lib.types.lines;
+      default = "";
+      description = "Interface restrictions before generic established, ICMP and service accepts.";
+    };
+    earlyForwardRules = lib.mkOption {
+      type = lib.types.lines;
+      default = "";
+      description = "Interface restrictions after local-only drops and before state and routing accepts.";
+    };
     localOnlyInterfaces = lib.mkOption {
       type = lib.types.listOf (lib.types.strMatching "[a-zA-Z0-9_.-]{1,15}");
       default = [ ];
@@ -89,7 +101,7 @@ in
                 tcp dport { ${monitoringPortSet} } drop
               ''}
 
-              iifname dummy0 accept
+              ${beforeDefaults earlyInputRules}iifname dummy0 accept
 
               # accept traffic originated from us
               ct state {established, related} accept
@@ -131,7 +143,7 @@ in
               iifname "zt-slk0" oifname "tailscale0" drop
 
               ${forwardGuards}
-              ct state { established, related } accept
+              ${beforeDefaults earlyForwardRules}ct state { established, related } accept
 
               ${config.networking.nftables.extraForwardRules}
 

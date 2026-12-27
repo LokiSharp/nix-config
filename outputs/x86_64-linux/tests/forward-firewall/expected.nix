@@ -12,6 +12,7 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
   slkOspfAllowed = true;
   slkRoutedForward = true;
   dn42Scoped = true;
+  dn42PeerRules = true;
   noBlanketTailscaleAccess = true;
   tailscaleDirectPortOpen = true;
   lokiNetScoped = true;

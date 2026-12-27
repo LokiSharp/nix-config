@@ -114,9 +114,13 @@ let
   ];
 in
 {
-  networking.nftables.extraInputRules = ''
-    iifname "podman*" ip saddr ${appAddress} ip daddr ${databaseHost} tcp dport ${databasePort} accept
-  '';
+  networking.nftables = {
+    podmanHttpsClients = [ appAddress ];
+    podmanInputRules = ''
+      ip saddr ${appAddress} ip daddr ${databaseHost} meta l4proto { tcp, udp } th dport 53 accept
+      ip saddr ${appAddress} ip daddr ${databaseHost} tcp dport ${databasePort} accept
+    '';
+  };
 
   virtualisation.oci-containers.containers = {
     sub2api-redis = {

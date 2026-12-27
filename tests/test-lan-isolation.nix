@@ -31,6 +31,7 @@
         "slk": ("zt-slk0", "198.18.0", "fdbc:f9dc:67ad"),
         "dn42": ("dn42-lab", "172.21.1", "fd42:1:2:3"),
         "tail": ("tailscale0", "100.64.1", "fd7a:115c:a1e0:1"),
+        "wan": ("uplink", "203.0.113", "2001:db8:abcd:1"),
     }
     machine.succeed("ip netns add router", "ip -n router link set lo up")
     for name, (iface, v4, v6) in links.items():
@@ -88,10 +89,11 @@
         counters = re.findall(r'[io]ifname "ens18" counter packets (\d+)', rules)
         assert len(counters) == 2 and min(map(int, counters)) >= 8, rules
 
-    with subtest("preserve host traffic and unrelated routing"):
+    with subtest("deny undeclared DN42 links and preserve unrelated routing"):
         for version in [4, 6]:
             machine.succeed(ping("lan", "router", version), ping("router", "lan", version),
-                            ping("slk", "dn42", version), ping("dn42", "slk", version))
+                            ping("slk", "wan", version), ping("wan", "slk", version))
+            machine.fail(ping("slk", "dn42", version), ping("dn42", "slk", version))
 
     with subtest("keep kernel LAN routes local even when they match DN42 export ranges"):
         machine.succeed(

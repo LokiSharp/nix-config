@@ -108,7 +108,7 @@ done
 - `networking.nftables.enable = true`
 - legacy `networking.firewall.enable = false`
 - nftables ruleset 中允许主机元数据声明的 SSH TCP 端口
-- forward 链先禁止跨隔离接口转发，再允许已建立连接和显式声明的 ZeroTier、DN42、Tailscale、Loki-Net 和 Podman 路径
+- input 和 forward 链先检查 DN42 与 Podman 的接口限制，再执行通用的已建立连接、端口和路由放行规则
 - 其他转发流量默认计数并丢弃
 - 公网节点只暴露 flake metadata 中声明的预期 TCP 端口
 
@@ -118,6 +118,39 @@ done
 - `x86_64-linux/forward-firewall`
 - `x86_64-linux/public-ssh-port`
 - `x86_64-linux/proxy-egress`
+
+### DN42 隧道和容器网络
+
+七台 DN42 节点都拒绝未声明的 `dn42-*` 接口进入本机或参与转发。当前只有 Vultr-JP
+配置了外部隧道。新增邻居时更新其 `services.dn42` 条目，核对双方隧道地址和路由。
+WireGuard 的 [AllowedIPs](https://www.wireguard.com/#cryptokey-routing) 保留动态路由所需的地址范围。
+收到隧道内的包后，主机按以下条件处理。
+
+- BGP 限定在对应接口、邻居地址和本机隧道地址之间，包含 IPv6 链路本地会话。
+- 本机 DN42 地址和任播地址保留 DNS、ping 和必要回包。隧道内不能主动连接 SSH、代理或监控端口。
+- 对等体间中转需要符合 DN42 地址范围。源地址的[反向路由](https://netfilter.org/projects/nftables/manpage.html)
+  可以经过任一已声明的 DN42 隧道。管理地址、本站地址段和容器网段不能当作外部中转地址。
+- 经 ZeroTier 仅允许清单中其他路由节点以各自的 DN42 地址发起访问，允许相应回包和对这些地址的 ping。
+  不允许 DN42 对等体主动连接管理网、家庭网或公网。
+
+Server-NixOS 只为声明的 Podman 客户端开放以下路径。两座网桥均使用 IPv4。
+
+| 来源 | 可主动连接的目标 |
+| --- | --- |
+| Homepage | 本网桥 DNS，网关和 Server 本机 LAN 地址上的 HTTPS，公网 TCP 443 |
+| Sub2API | 本网桥 DNS、网关的 PostgreSQL、同一网桥的 Redis、公网 TCP 443 |
+| Redis | 不开放到宿主机和其他网络的主动连接 |
+
+公网出口限于主网卡。私网、共享地址、链路本地、云元数据和其他保留地址先行丢弃，未开放 IPv6 转发。
+宿主机仍能通过回环映射访问 Homepage 和 Sub2API。新增对外发布端口时需要单独声明入站路径，
+单有 DNAT 映射不会放行转发。这里控制的是宿主机收包和路由转发。
+[同桥二层通信](https://docs.kernel.org/networking/bridge.html#bridge-netfilter)不经过普通 inet 转发链，
+新增不受信任的容器应分配到独立网桥。使用宿主机网络的容器也不受这些网桥规则约束。
+
+运行 `nix build --no-link .#checks.x86_64-linux.network-boundaries .#checks.x86_64-linux.test-lan-isolation`
+可在隔离虚拟机中复测。部署后在日本节点核对 `birdc show protocols` 和两条隧道的邻接情况，
+在 Server 核对 Homepage 的四项检查、Sub2API 健康页、Redis 与 PostgreSQL 连接。
+通过 `sudo nft list table inet filter` 查看各条丢弃规则的计数，避免清空 Netavark 或流量统计的动态表。
 
 ### Test-NixOS 的家庭网隔离
 

@@ -1,12 +1,15 @@
 { config
 , lib
 , mylib
+, myvars
 , ...
 }:
 let
   caddyDataDir = "/data/apps/caddy";
   caddyLogDir = "/var/log/caddy";
   homepageAddress = "10.88.0.250";
+  homepageGateway = "10.88.0.1";
+  serverAddress = myvars.networking.hostsAddr.Server-NixOS.ipv4;
   ovhAddress = mylib.hosts.ovh-ca-east-bhs.networks.slk-net.IPv4;
   hasMonitoringAuth = config.sops.secrets ? monitoring-password-hash;
   hostCommonConfig = ''
@@ -83,8 +86,17 @@ in
   # or exemptions for other containers are needed.
   virtualisation.oci-containers.containers.homepage.extraOptions = [
     "--ip=${homepageAddress}"
-    "--add-host=prometheus.slk.moe:10.88.0.1"
+    "--add-host=prometheus.slk.moe:${homepageGateway}"
   ];
+  networking.nftables = {
+    podmanHttpsClients = [ homepageAddress ];
+    # The Prometheus probe uses the gateway. The three other dashboard
+    # probes resolve to Caddy on this machine's LAN address.
+    podmanInputRules = ''
+      ip saddr ${homepageAddress} ip daddr ${homepageGateway} meta l4proto { tcp, udp } th dport 53 accept
+      ip saddr ${homepageAddress} ip daddr { ${homepageGateway}, ${serverAddress} } tcp dport 443 accept
+    '';
+  };
 
   warnings = lib.optional (!hasMonitoringAuth)
     "Monitoring login is disabled until mysecrets contains server/monitoring-auth.yaml. Only the configured health probes are allowed.";

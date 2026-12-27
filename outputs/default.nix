@@ -449,6 +449,11 @@ in
         testConfig = nixosConfigurations.Test-NixOS.config;
       });
 
+      network-boundaries = pkgs.testers.runNixOSTest (import ../tests/network-boundaries.nix {
+        router = nixosConfigurations.Vultr-JP.config;
+        server = nixosConfigurations.Server-NixOS.config;
+      });
+
       proxy-egress = pkgs.testers.runNixOSTest (import ../tests/proxy-egress.nix {
         proxyConfig = nixosConfigurations.RackNerd-US-SJ.config;
       });

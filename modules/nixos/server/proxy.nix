@@ -1,6 +1,7 @@
 { config
 , lib
 , mylib
+, myvars
 , pkgs
 , ...
 }:
@@ -9,7 +10,11 @@ with lib;
 
 let
   cfg = config.modules.server.proxy;
-  egress = import ./proxy-egress.nix { inherit lib mylib; inherit (cfg) port; };
+  egress = import ./proxy-egress.nix {
+    inherit lib mylib;
+    inherit (cfg) port;
+    blocked4 = myvars.networking.nonPublicIPv4;
+  };
   # Reset both lists inherited from the packaged unit before adding caps.
   bindOnly = [ "" "CAP_NET_BIND_SERVICE" ];
 in

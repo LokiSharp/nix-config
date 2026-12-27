@@ -1,12 +1,15 @@
 { pkgs
 , lib
 , config
+, mylib
+, myvars
 , ...
 }@args:
 let
   inherit (import ./common.nix args) this;
   myASNAbbr = 3888;
   filterType = type: lib.filterAttrs (_n: v: v.tunnel.type == type);
+  peers = filterType "wireguard" config.services.dn42;
   setupAddressing =
     interfaceName: v:
     let
@@ -169,15 +172,9 @@ in
   };
 
   config.networking = {
-    nftables = lib.mkIf this.networks.dn42.enable {
-      extraInputRules = ''
-        iifname "dn42-*" accept
-      '';
-      extraForwardRules = ''
-        iifname "dn42-*" accept
-        oifname "dn42-*" accept
-      '';
-    };
+    nftables = lib.mkIf this.networks.dn42.enable (import ./dn42-firewall.nix {
+      inherit lib mylib myvars peers this;
+    });
 
     wireguard = {
       enable = true;
@@ -210,7 +207,7 @@ in
               privateKeyFile = config.sops.secrets.wg-priv.path;
             };
         in
-        lib.mapAttrs' cfgToWg (filterType "wireguard" config.services.dn42);
+        lib.mapAttrs' cfgToWg peers;
     };
   };
 }

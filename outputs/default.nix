@@ -329,7 +329,7 @@ in
               pkgs.yq-go
             ];
           } ''
-          bash ${../tests/routing-recipients.sh} ${inputs.mysecrets} ${../ci/mysecrets}
+          bash ${../tests/secret-recipients.sh} ${inputs.mysecrets} ${../ci/mysecrets} ${declarations}
           while IFS=$'\t' read -r host name file key; do
             if ! SECRET_KEY="$key" yq --exit-status 'has(strenv(SECRET_KEY))' "$file" >/dev/null; then
               echo "$host: secret '$name' expects missing key '$key' in $file" >&2

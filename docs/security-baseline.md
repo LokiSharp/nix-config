@@ -248,7 +248,10 @@ just smoke "-2 minutes"
 私有 `nix-secrets` 仓库的 `.sops.yaml` 按文件授权：保留个人管理身份
 `LokiSharp` 和 `recovery_key`，其他接收者只包含实际声明使用该文件的主机。
 
-- LUKS 解锁密钥、Grafana、Cloudflare 和服务端 TLS 私钥仅授权 Server。Factorio 的两份 RCON 密码仍按主机分开，VM 可以读取这两份。
+- LUKS 解锁密钥、Grafana 和服务端 TLS 私钥仅授权 Server。Factorio 的两份 RCON 密码仍按主机分开，VM 可以读取这两份。
+- `server/cloudflare-api-token.yaml` 仅保留管理和恢复身份。所有主机都停止接收该 Token，Caddy 和 PostgreSQL 继续使用本地证书。
+  `just check secrets-schema` 检查各主机的声明。使用私库输入时还会核对创建规则和密文接收者。
+  轮换 SOPS 数据密钥后，旧版本中的 Token 仍可能有效。需要使旧值失效时，须在 Cloudflare 侧另行轮换或吊销。
 - [监控入口](monitoring-runbook.md#监控入口和凭据)的密码只授权管理和恢复身份。Server 只接收 bcrypt 哈希，OVH 和 Homepage 无需凭据。
 - SMTP 授权 Server 和 OVH；代理凭据授权使用代理服务的 VPS。
 - 在路由节点中，只有 Vultr-JP 接收 `server/wg-priv.yaml` 和 `server/bird-bgp-password.yaml`。

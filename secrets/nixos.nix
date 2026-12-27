@@ -172,10 +172,6 @@ in
           mode = "0400";
           owner = "postgres";
         };
-        "cloudflare-api-token" = {
-          sopsFile = "${mysecrets}/server/cloudflare-api-token.yaml";
-          key = "token";
-        };
       };
     })
 

@@ -440,6 +440,28 @@ in
         touch $out
       '';
 
+      deployment-ssh-identities =
+        let
+          vm = nixosConfigurations.VM-NixOS.config.home-manager.users.${myvars.username};
+          targets = lib.mapAttrsToList
+            (name: _:
+              let
+                inherit ((colmena.${name} { inherit name; }).deployment) targetHost targetPort;
+              in
+              lib.escapeShellArgs [ name targetHost (toString targetPort) ]
+            )
+            nixosConfigurations;
+        in
+        pkgs.runCommand "deployment-ssh-identities"
+          { nativeBuildInputs = [ pkgs.openssh ]; }
+          ''
+            client=${vm.home.file.".ssh/config".source}
+            bootstrap=${../nixos-bootstrap/ssh_config}
+            source ${../tests/deployment-ssh-identities.sh}
+            ${lib.concatMapStringsSep "\n" (args: "check_target ${args}") targets}
+            touch $out
+          '';
+
       deployment-ssh-resilience = pkgs.runCommand "deployment-ssh-resilience"
         {
           nativeBuildInputs = [ pkgs.nushell ];

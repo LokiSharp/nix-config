@@ -26,11 +26,16 @@ sudo swapon /swap/swapfile
 准备本机前缀文件。使用 impermanence 时确认文件已经写入持久化的 `/var/lib`，
 并验证目标系统可在 `/var/lib/sing-box-egress/home-v6.nft` 读取它。
 
-确保 SSH agent 已加载部署私钥，然后部署指定节点：
+在管理 VM 上先通过提供商控制台核对初始化镜像的 SSH 主机指纹，将验证过的主机密钥记入对应部署域名的 `known_hosts`。镜像主机名必须是 `bootstrap`。新机的管理员公钥和所需 SOPS 解密授权应在切换前就绪。
 
 ```console
-just <HostName>
+just ssh-add git
+just ssh-add vps
+just deploy-bootstrap <HostName>
+ssh root@<HostName> hostname
 ```
+
+`deploy-bootstrap` 只接受单台 VPS 的准确名称。预检和 Colmena 使用 [初始化 SSH 配置](../../nixos-bootstrap/ssh_config) 指定 Ed25519，继续执行主机密钥校验和重启预检。首次切换后保留控制台，确认 VPS 专用密钥能新建连接再关闭旧会话。之后使用常规的 `just <HostName>`。
 
 部署后重启一次，使节点生成最终的 machine-id 和 SSH host keys。
 

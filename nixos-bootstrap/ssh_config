@@ -1,0 +1,7 @@
+Host *
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
+    ForwardAgent no
+    ControlPath none
+    StrictHostKeyChecking yes
+    BatchMode yes

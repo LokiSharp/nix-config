@@ -539,7 +539,7 @@ def reboot-impact [host: record, probe: record]: nothing -> record {
         error make {msg: $"无法读取启动配置 (($probe.stderr | str trim))"}
     }
     let lines = ($probe.stdout | lines)
-    if ($lines.0 != $host.name) or ($lines.1 | is-empty) or ($host.boot.version | is-empty) {
+    if ($lines.0 != ($host.expectedName? | default $host.name)) or ($lines.1 | is-empty) or ($host.boot.version | is-empty) {
         error make {msg: "主机名不匹配或缺少运行中的内核版本"}
     }
     let specs = ($lines | skip 2 | str join (char nl) | from json)
@@ -632,18 +632,35 @@ export def deployment-plan [...hosts: string]: nothing -> nothing {
     if $summary.unknown > 0 { exit 1 }
 }
 
-# The direct Colmena recipes also serve as the bootstrap path before a
-# healthcheck key is installed. Use their existing deployment SSH identity.
-export def deployment-tag [tag: string]: nothing -> nothing {
-    let targets = (colmena-targets --boot | values | where {|host| $tag in $host.tags })
-    if ($targets | is-empty) {
+def direct-targets [nodes: list<record>, tag: string, --bootstrap]: nothing -> list<record> {
+    if $bootstrap {
+        let selected = ($nodes | where {|host| $host.name == $tag and "kind:vps" in $host.tags })
+        if ($selected | length) != 1 {
+            error make {msg: "Bootstrap requires one exact VPS name"}
+        }
+        return ($selected | insert expectedName "bootstrap")
+    }
+    let selected = ($nodes | where {|host| $tag in $host.tags })
+    if ($selected | is-empty) {
         error make {msg: $"No Colmena targets for @($tag)"}
     }
+    $selected
+}
+
+# The first switch uses only the image identity. Ordinary deployments never fall back to it.
+export def deployment-tag [tag: string, --bootstrap-config: path]: nothing -> nothing {
+    let bootstrap = ($bootstrap_config != null)
+    let targets = (direct-targets (colmena-targets --boot | values) $tag --bootstrap=$bootstrap)
+    let options = if $bootstrap { [-F $bootstrap_config] } else { [] }
     let plan = (reboot-plan $targets {|host, command|
-        ^ssh -o BatchMode=yes -o ConnectTimeout=12 -p $host.targetPort $"($host.targetUser)@($host.targetHost)" $command | complete
+        ^ssh ...$options -o BatchMode=yes -o ConnectTimeout=12 -p $host.targetPort $"($host.targetUser)@($host.targetHost)" $command | complete
     })
     check-reboot-plan $plan
     let names = ($targets | get name | str join ",")
+    if $bootstrap {
+        # Colmena passes this config to both SSH and Nix store transfers.
+        $env.SSH_CONFIG_FILE = $bootstrap_config
+    }
     ^colmena apply --on $names --verbose --show-trace
     if $env.LAST_EXIT_CODE != 0 { exit $env.LAST_EXIT_CODE }
 }

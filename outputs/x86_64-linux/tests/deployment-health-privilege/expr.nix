@@ -13,7 +13,7 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
     dailyKeys = config.users.users.${myvars.username}.openssh.authorizedKeys.keys;
     adminKeys = rootKeys ++ dailyKeys;
     inherit (myvars.ssh) git home vps;
-    expectedKeys = if builtins.hasAttr name myvars.networking.hostsAddr then [ git home ] else [ git home vps ];
+    expectedKeys = if builtins.hasAttr name myvars.networking.hostsAddr then [ git home ] else [ vps ];
     extraKeys = lib.subtractLists expectedKeys dailyKeys;
     clientKey = config.sops.secrets.healthcheck-ssh or null;
     healthcheckRules = lib.filter

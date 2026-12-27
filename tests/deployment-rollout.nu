@@ -208,3 +208,26 @@ for bad in [
     assert (($results | length) == 1 and ($results.0.problem? != null)) "failed probe omitted from plan"
     assert (not (approve-reboot-plan [$new $results.0] $never_prompt)) "failed probe allowed deployment"
 }
+
+# The image hostname and Ed25519 profile are accepted only for a single explicit VPS.
+let fleet = [
+    {name: Test-NixOS, tags: [Test-NixOS kind:test]}
+    {name: Example, tags: [Example kind:vps demo]}
+    {name: Other, tags: [Other kind:vps]}
+]
+let image = (direct-targets $fleet Example --bootstrap)
+assert (($image | length) == 1 and $image.0.name == "Example" and $image.0.expectedName == "bootstrap") "wrong bootstrap target"
+for tag in [Test-NixOS kind:vps demo unknown] {
+    let accepted = (try { direct-targets $fleet $tag --bootstrap | ignore; true } catch { false })
+    assert (not $accepted) $"bootstrap accepted ($tag)"
+}
+let production = (direct-targets $fleet kind:vps)
+assert (($production | length) == 2 and $production.0.expectedName? == null) "ordinary selection changed"
+let image_host = ($image.0 | insert boot $baseline.boot)
+let image_probe = ($response | update stdout { str replace "Test-NixOS" "bootstrap" })
+assert ((reboot-impact $image_host $image_probe).name == "Example") "lost final host name during bootstrap"
+let live_probe = ($response | update stdout { str replace "Test-NixOS" "Example" })
+let wrong = (reboot-plan [$image_host] {|_, _| $live_probe })
+assert ($wrong.0.problem? != null) "bootstrap accepted an already deployed node"
+let ordinary = (reboot-plan [$baseline] {|_, _| $image_probe })
+assert ($ordinary.0.problem? != null) "ordinary deployment accepted bootstrap hostname"

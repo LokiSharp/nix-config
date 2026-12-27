@@ -31,7 +31,7 @@ just check monitoring-rules
 求值测试结果为 `false`、名称不存在或构建失败都会返回非零退出码。构建检查使用 `--no-link`，保留现有的 `result` 链接。
 
 - 改**部署顺序**时跑 `deployment-rollout`，改 **SSH 重试**时跑 `deployment-ssh-resilience`。只改客户端逻辑且目标系统未变时，无需切换节点。
-- 改**健康检查命令**时跑 `deployment-health-ssh`。改 **SSH 或 sudo 策略**时同时跑 `deployment-health-ssh` 和 `deployment-health-vm`。保留现有会话，用新连接分别验证管理员和健康检查账号。
+- 改**健康检查命令**时跑 `deployment-health-ssh`。改 **SSH 或 sudo 策略**时同时跑 `deployment-health-ssh` 和 `deployment-health-vm`。调整管理端选钥时加跑 `deployment-ssh-identities`。保留现有会话，用新连接分别验证管理员和健康检查账号。
 - 改**网络策略**时，按范围选择 `network-boundaries`、`test-lan-isolation`、`proxy-egress` 或 `loki-net-ibgp-export`。按[安全基线](security-baseline.md)验证应放行和应拒绝的流量，涉及路由时核对邻接与导出前缀。
 - 改**密钥分发**时，用锁定的私库输入检查密文和安装清单。路由凭据另跑 `just eval-test routing-secrets`，按[路由凭据变更验收](security-baseline.md#路由凭据变更验收)确认授权节点能使用凭据，撤权节点不再保留旧文件。
 
@@ -88,6 +88,8 @@ Colmena 部署账号读取状态，`*-local` 直接读取本机状态。直接�
 `colmena apply` 或 `nixos-rebuild switch` 会绕过仓库的预检。
 
 ## 常用命令
+
+从 VM 管理时可用 `just ssh-add` 加载三把密钥，或按[用途](security-baseline.md#ssh)单独加载。仅当目标仍在运行初始化镜像时，使用 [`just deploy-bootstrap <HostName>`](../hosts/vps/README.md#3-首次部署)。
 
 只执行健康检查，不修改远端配置：
 

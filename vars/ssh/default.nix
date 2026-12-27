@@ -8,6 +8,5 @@ in
 {
   inherit git home vps;
 
-  # Keep the old VPS login paths until the new identity has been tested on every node.
-  adminKeys = kind: [ git home ] ++ lib.optional (kind == "vps") vps;
+  adminKeys = kind: if kind == "vps" then [ vps ] else [ git home ];
 }

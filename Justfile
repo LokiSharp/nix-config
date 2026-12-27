@@ -112,6 +112,48 @@ public-exposure:
   use {{utils_nu}} *;
   public-exposure
 
+# Load the requested administrator keys for eight hours, skipping keys already in the agent.
+[group('deployment')]
+[positional-arguments]
+ssh-add group="all":
+  #!/usr/bin/env bash
+  set -euo pipefail
+  git_key=nixos-bootstrap/id_ed25519.pub
+  home_key=vars/ssh/id_mldsa44_ed25519.pub
+  vps_key=vars/ssh/id_mldsa44_ed25519_vps.pub
+  case "$1" in
+    all) keys=("$home_key" "$vps_key" "$git_key") ;;
+    git) keys=("$git_key") ;;
+    home) keys=("$home_key") ;;
+    vps) keys=("$vps_key") ;;
+    *) echo "Usage: just ssh-add [all|home|vps|git]" >&2; exit 2 ;;
+  esac
+  ssh-add -l >/dev/null || [[ $? == 1 ]]
+  missing=()
+  for public in "${keys[@]}"; do
+    if ! ssh-add -T "$public" 2>/dev/null; then
+      private="$HOME/.ssh/$(basename "$public" .pub)"
+      [[ -r "$private" ]] || { echo "Missing $private" >&2; exit 1; }
+      missing+=("$private")
+    fi
+  done
+  if (( ${#missing[@]} )); then
+    ssh-add -t 8h "${missing[@]}"
+    ssh-add -T "${keys[@]}"
+  fi
+  echo "[PASS] SSH identities ready ($1)"
+
+# First deployment to one verified VPS running the bootstrap image.
+[linux]
+[group('deployment')]
+[positional-arguments]
+deploy-bootstrap host:
+  #!/usr/bin/env nu
+  use {{utils_nu}} *
+  def main [host: string] {
+    deployment-tag $host --bootstrap-config ('nixos-bootstrap/ssh_config' | path expand)
+  }
+
 # Run configuration-derived health checks over all nodes or selected node names
 # Usage: just deploy-health Test-NixOS Server-NixOS
 [linux]

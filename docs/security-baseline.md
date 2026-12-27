@@ -11,9 +11,28 @@
 - `PermitRootLogin = "prohibit-password"`
 - `StrictModes = true`
 
-root 和日常用户分别从 `myvars.ssh.adminKeys` 读取管理员公钥。单独添加到某台机器
-日常用户的公钥不会自动授予 root 登录权限。VPS 密钥迁移期间先追加新公钥，
-逐台验证新密钥可独立登录两个账号后再移除旧授权。家庭三台一直保留两把原有密钥。
+root 和 `loki-sharp` 分别从 [管理员公钥配置](../vars/ssh/default.nix) 读取授权。两者都按主机类型分组。仅在 VM 普通账号添加的 `herdr-mobile` 没有 root 权限。
+
+| 目标 | VM 默认密钥 | 其他保留的入口 |
+| --- | --- | --- |
+| Server、Test、VM 三台家庭主机 | `id_mldsa44_ed25519` | `id_ed25519` 可直连普通用户和 root |
+| 正式 VPS，含 OVH | `id_mldsa44_ed25519_vps` | 两把家庭密钥均无授权 |
+| GitHub、GitLab、Bitbucket | `id_ed25519` | 远端账户的授权由各平台管理 |
+| VPS 初始化镜像 | `id_ed25519` | [首次部署](../hosts/vps/README.md#3-首次部署)后切换到 VPS 专用密钥 |
+
+在 VM 仓库目录执行 `just ssh-add` 会为缺少的密钥设置 8 小时有效期。已加载的密钥会跳过，原到期时间不变。也可按需执行 `just ssh-add home`、`just ssh-add vps`、`just ssh-add git`。其中 `git` 对应的 Ed25519 同时用于家庭备用登录和新机初始化。私钥只保存在管理端，仓库仅存公钥。不要把 agent 转发到被管理主机。
+
+```console
+ssh root@Server-NixOS
+ssh root@rescue-Server-NixOS
+ssh loki-sharp@rescue-Test-NixOS
+ssh root@rescue-VM-NixOS
+ssh root@Vultr-JP
+```
+
+`rescue-` 别名只用 Ed25519，和正常连接使用相同的家庭地址。VPS 短名和 Colmena 域名均选用 VPS 专用密钥。公网 SSH 端口不变。
+
+这组配置限制单把管理员密钥泄露时的影响范围。VM 仍能管理两组主机，若 VM 被控制，已解锁的 agent 仍可能被用来登录其他主机。轮换 VPS 密钥时先追加新公钥，逐台用独立连接验证普通用户和 root，再切换客户端并撤销旧授权。回滚至过渡版本会重新授予旧密钥访问权限。
 
 部署检查账号使用[专用命令限制](deployment-rollout.md#普通用户与-root-检查)。
 在目标机用 `sshd -T -C user=healthcheck,host=localhost,addr=127.0.0.1` 查看
@@ -23,7 +42,7 @@ root 和日常用户分别从 `myvars.ssh.adminKeys` 读取管理员公钥。单
 
 ```bash
 just eval-test openssh-hardening deployment-health-privilege
-just check deployment-health-ssh deployment-health-vm
+just check deployment-ssh-identities deployment-health-ssh deployment-health-vm
 ```
 
 ## Nix 守护进程权限

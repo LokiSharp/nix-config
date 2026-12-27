@@ -11,8 +11,9 @@
 - `PermitRootLogin = "prohibit-password"`
 - `StrictModes = true`
 
-root 从 `myvars.sshAuthorizedKeys` 读取管理员公钥。单独添加到某台机器日常用户的公钥
-不会自动授予 root 登录权限。公网 SSH 端口与现有管理员登录方式保持不变。
+root 和日常用户分别从 `myvars.ssh.adminKeys` 读取管理员公钥。单独添加到某台机器
+日常用户的公钥不会自动授予 root 登录权限。VPS 密钥迁移期间先追加新公钥，
+逐台验证新密钥可独立登录两个账号后再移除旧授权。家庭三台一直保留两把原有密钥。
 
 部署检查账号使用[专用命令限制](deployment-rollout.md#普通用户与-root-检查)。
 在目标机用 `sshd -T -C user=healthcheck,host=localhost,addr=127.0.0.1` 查看

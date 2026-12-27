@@ -1,6 +1,8 @@
 { lib, outputs, ... }:
 
 lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
+  distinctKeys = true;
+  dailyUserKeys = true;
   rootUsesOnlyAdminKeys = true;
   dedicatedKeys = true;
   clientIdentity = true;

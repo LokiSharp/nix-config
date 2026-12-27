@@ -9,8 +9,12 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
   let
     config = outputs.nixosConfigurations.${name}.config;
     user = config.users.users.${myvars.healthcheckUsername};
-    adminKeys = config.users.users.root.openssh.authorizedKeys.keys
-      ++ config.users.users.${myvars.username}.openssh.authorizedKeys.keys;
+    rootKeys = config.users.users.root.openssh.authorizedKeys.keys;
+    dailyKeys = config.users.users.${myvars.username}.openssh.authorizedKeys.keys;
+    adminKeys = rootKeys ++ dailyKeys;
+    inherit (myvars.ssh) git home vps;
+    expectedKeys = if builtins.hasAttr name myvars.networking.hostsAddr then [ git home ] else [ git home vps ];
+    extraKeys = lib.subtractLists expectedKeys dailyKeys;
     clientKey = config.sops.secrets.healthcheck-ssh or null;
     healthcheckRules = lib.filter
       (
@@ -23,7 +27,15 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
     vscodeConditions = config.systemd.user.services.auto-fix-vscode-server.unitConfig.ConditionUser;
   in
   {
-    rootUsesOnlyAdminKeys = config.users.users.root.openssh.authorizedKeys.keys == myvars.sshAuthorizedKeys;
+    distinctKeys = builtins.length
+      (lib.unique (map
+        (key: builtins.elemAt (lib.splitString " " key) 1)
+        [ git home vps ])) == 3;
+    rootUsesOnlyAdminKeys = rootKeys == expectedKeys;
+    dailyUserKeys = lib.all (key: builtins.elem key dailyKeys) expectedKeys
+      && (if name == "VM-NixOS" then
+      builtins.length extraKeys == 1 && lib.hasSuffix " herdr-mobile" (builtins.head extraKeys)
+    else extraKeys == [ ]);
     dedicatedKeys = user.openssh.authorizedKeys.keys == myvars.healthcheck.authorizedKeys
       && lib.all
       (key:

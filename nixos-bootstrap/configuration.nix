@@ -1,4 +1,5 @@
 { config
+, lib
 , pkgs
 , ...
 }:
@@ -61,7 +62,7 @@
   users.users.root = {
     initialHashedPassword = "$7$CU..../....F.maB8D8ShDD2y36vomia.$OEGtlDQXRmHTBk.fKflOuz.vbljpOlAUmi3Ue0Xob67";
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFpz4P1xXhjZLhgw01BAr4zfzlKzN8+3KPUu1iTBvV22 ed25519-2301"
+      (lib.removeSuffix "\n" (builtins.readFile ./id_ed25519.pub))
     ];
   };
 

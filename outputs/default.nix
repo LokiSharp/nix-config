@@ -374,8 +374,10 @@ in
           caddy = server.config.services.caddy;
           # Exercise both states even when the locked secrets input predates
           # monitoring auth. Neither test reads a production credential.
-          testConfig = mysecrets: (server.extendModules {
-            specialArgs = { inherit mysecrets; };
+          # Read fixtures in the source tree. Interpolating a Nix path would
+          # require a separate store copy during read-only flake checks.
+          testConfig = fixture: (server.extendModules {
+            specialArgs.mysecrets = toString fixture;
           }).config.services.caddy.configFile;
         in
         pkgs.runCommand "monitoring-ingress"

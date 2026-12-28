@@ -9,6 +9,9 @@ check_identity() {
   output=$(ssh -G -T -F "$config" "$host")
   grep -qx 'identitiesonly yes' <<<"$output"
   grep -qx 'forwardagent no' <<<"$output"
+  if [[ $host == rescue-* ]]; then
+    ! grep -q '^controlpath ' <<<"$output" || grep -qx 'controlpath none' <<<"$output"
+  fi
   if [[ $(grep '^identityfile ' <<<"$output") != "identityfile ~/.ssh/$key" ]]; then
     echo "Unexpected SSH identity for $host" >&2
     return 1
@@ -26,11 +29,15 @@ check_target() {
       check_identity "$client" "$name" id_mldsa44_ed25519
       check_identity "$client" "${name,,}" id_mldsa44_ed25519
       check_identity "$client" "rescue-$name" id_ed25519
+      check_identity "$client" "rescue-${name,,}" id_ed25519
       ;;
     *)
       check_identity "$client" "$target" id_mldsa44_ed25519_vps "$target" "$port"
       check_identity "$client" "$name" id_mldsa44_ed25519_vps "$target" "$port"
       check_identity "$client" "${name,,}" id_mldsa44_ed25519_vps "$target" "$port"
+      check_identity "$client" "rescue-$name" id_ed25519_vps "$target" "$port"
+      check_identity "$client" "rescue-${name,,}" id_ed25519_vps "$target" "$port"
+      check_identity "$client" "rescue-$target" id_ed25519_vps "$target" "$port"
       check_identity "$bootstrap" "$target" id_ed25519
       ;;
   esac

@@ -12,8 +12,8 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
     rootKeys = config.users.users.root.openssh.authorizedKeys.keys;
     dailyKeys = config.users.users.${myvars.username}.openssh.authorizedKeys.keys;
     adminKeys = rootKeys ++ dailyKeys;
-    inherit (myvars.ssh) git home vps;
-    expectedKeys = if builtins.hasAttr name myvars.networking.hostsAddr then [ git home ] else [ vps ];
+    inherit (myvars.ssh) git home vps vpsEd25519;
+    expectedKeys = if builtins.hasAttr name myvars.networking.hostsAddr then [ git home ] else [ vps vpsEd25519 ];
     extraKeys = lib.subtractLists expectedKeys dailyKeys;
     clientKey = config.sops.secrets.healthcheck-ssh or null;
     healthcheckRules = lib.filter
@@ -30,7 +30,10 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (
     distinctKeys = builtins.length
       (lib.unique (map
         (key: builtins.elemAt (lib.splitString " " key) 1)
-        [ git home vps ])) == 3;
+        [ git home vps vpsEd25519 ])) == 4;
+    adminKeyTypes = lib.count (lib.hasPrefix "ssh-ed25519 ") rootKeys == 1
+      && lib.count (lib.hasPrefix "ssh-mldsa44-ed25519 ") rootKeys == 1;
+    datedAdminKeys = lib.all (key: builtins.match ".*-[0-9]{2}(0[1-9]|1[0-2])" key != null) rootKeys;
     rootUsesOnlyAdminKeys = rootKeys == expectedKeys;
     dailyUserKeys = lib.all (key: builtins.elem key dailyKeys) expectedKeys
       && (if name == "VM-NixOS" then

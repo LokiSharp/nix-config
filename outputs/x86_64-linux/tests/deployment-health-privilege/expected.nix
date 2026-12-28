@@ -2,6 +2,8 @@
 
 lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
   distinctKeys = true;
+  adminKeyTypes = true;
+  datedAdminKeys = true;
   dailyUserKeys = true;
   rootUsesOnlyAdminKeys = true;
   dedicatedKeys = true;

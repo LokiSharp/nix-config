@@ -89,7 +89,7 @@ Colmena 部署账号读取状态，`*-local` 直接读取本机状态。直接�
 
 ## 常用命令
 
-从 VM 管理时可用 `just ssh-add` 加载三把密钥，或按[用途](security-baseline.md#ssh)单独加载。仅当目标仍在运行初始化镜像时，使用 [`just deploy-bootstrap <HostName>`](../hosts/vps/README.md#3-首次部署)。
+从 VM 管理时可用 `just ssh-add` 加载三把日常密钥。VPS 的 Ed25519 备用密钥可用 `just ssh-add vps-ed25519` 单独加载，也可用 `just ssh-add all` 加载[全部四把密钥](security-baseline.md#ssh)。仅当目标仍在运行初始化镜像时，使用 [`just deploy-bootstrap <HostName>`](../hosts/vps/README.md#3-首次部署)。
 
 只执行健康检查，不修改远端配置：
 

@@ -31,11 +31,13 @@ sudo swapon /swap/swapfile
 ```console
 just ssh-add git
 just ssh-add vps
+just ssh-add vps-ed25519
 just deploy-bootstrap <HostName>
 ssh root@<HostName> hostname
+ssh root@rescue-<HostName> hostname
 ```
 
-`deploy-bootstrap` 只接受单台 VPS 的准确名称。预检和 Colmena 使用 [初始化 SSH 配置](../../nixos-bootstrap/ssh_config) 指定 Ed25519，继续执行主机密钥校验和重启预检。首次切换后保留控制台，确认 VPS 专用密钥能新建连接再关闭旧会话。之后使用常规的 `just <HostName>`。
+`deploy-bootstrap` 只接受单台 VPS 的准确名称。预检和 Colmena 使用 [初始化 SSH 配置](../../nixos-bootstrap/ssh_config) 指定 `id_ed25519`，继续执行主机密钥校验和重启预检。首次切换后保留控制台，分别用默认的 `id_mldsa44_ed25519_vps` 和备用的 `id_ed25519_vps` 新建连接，确认两者都可用再关闭旧会话。之后使用常规的 `just <HostName>`。
 
 部署后重启一次，使节点生成最终的 machine-id 和 SSH host keys。
 

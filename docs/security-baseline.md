@@ -16,11 +16,13 @@ root 和 `loki-sharp` 分别从 [管理员公钥配置](../vars/ssh/default.nix)
 | 目标 | VM 默认密钥 | 其他保留的入口 |
 | --- | --- | --- |
 | Server、Test、VM 三台家庭主机 | `id_mldsa44_ed25519` | `id_ed25519` 可直连普通用户和 root |
-| 正式 VPS，含 OVH | `id_mldsa44_ed25519_vps` | 两把家庭密钥均无授权 |
+| 正式 VPS，含 OVH | `id_mldsa44_ed25519_vps` | `id_ed25519_vps` 可直连普通用户和 root |
 | GitHub、GitLab、Bitbucket | `id_ed25519` | 远端账户的授权由各平台管理 |
 | VPS 初始化镜像 | `id_ed25519` | [首次部署](../hosts/vps/README.md#3-首次部署)后切换到 VPS 专用密钥 |
 
-在 VM 仓库目录执行 `just ssh-add` 会为缺少的密钥设置 8 小时有效期。已加载的密钥会跳过，原到期时间不变。也可按需执行 `just ssh-add home`、`just ssh-add vps`、`just ssh-add git`。其中 `git` 对应的 Ed25519 同时用于家庭备用登录和新机初始化。私钥只保存在管理端，仓库仅存公钥。不要把 agent 转发到被管理主机。
+只支持 Ed25519 的客户端按目标选择密钥。家庭主机使用 `id_ed25519`，正式 VPS 使用独立的 `id_ed25519_vps`。两组公钥互不授权。公钥末尾的注释用 `-YYMM` 记录生成年月，例如 `ed25519-2301` 和 `id_ed25519_vps-2612`。文件名保持不变。私钥只保存在管理端，仓库仅存公钥。不要把 agent 转发到被管理主机。
+
+在 VM 仓库目录执行 `just ssh-add` 默认加载日常三把密钥，等同于 `just ssh-add daily`。也可用 `home`、`vps` 分别加载两组默认密钥，或用 `git` 加载家庭、Git 和初始化共用的 Ed25519。`just ssh-add vps-ed25519` 单独加载 VPS 的 Ed25519，`just ssh-add all` 加载全部四把。新加载的密钥有效期为 8 小时，已加载的密钥保留原到期时间。
 
 ```console
 ssh root@Server-NixOS
@@ -28,9 +30,11 @@ ssh root@rescue-Server-NixOS
 ssh loki-sharp@rescue-Test-NixOS
 ssh root@rescue-VM-NixOS
 ssh root@Vultr-JP
+ssh root@rescue-Vultr-JP
+ssh loki-sharp@rescue-vultr-jp.slk.moe
 ```
 
-`rescue-` 别名只用 Ed25519，和正常连接使用相同的家庭地址。VPS 短名和 Colmena 域名均选用 VPS 专用密钥。公网 SSH 端口不变。
+`rescue-` 别名使用对应组的 Ed25519 管理密钥，地址和端口与正常连接一致，且不复用已有会话。VPS 短名和 Colmena 域名默认仍选用 VPS 专用的 ML-DSA 混合密钥。公网 SSH 端口不变。
 
 这组配置限制单把管理员密钥泄露时的影响范围。VM 仍能管理两组主机，若 VM 被控制，已解锁的 agent 仍可能被用来登录其他主机。轮换 VPS 密钥时先追加新公钥，逐台用独立连接验证普通用户和 root，再切换客户端并撤销旧授权。回滚至过渡版本会重新授予旧密钥访问权限。
 

@@ -38,6 +38,11 @@ let
       {
         "${name} ${lib.toLower name}" = vps // { HostName = targetHost; };
         ${lib.concatStringsSep " " ([ targetHost ] ++ addresses)} = vps;
+        "rescue-${name} rescue-${lib.toLower name} rescue-${targetHost}" = identity "id_ed25519_vps" // {
+          HostName = targetHost;
+          Port = targetPort;
+          ControlPath = "none";
+        };
       })
     (lib.filter (name: mylib.hosts.${lib.toLower name}.kind == "vps") (builtins.attrNames self.nixosConfigurations));
 in

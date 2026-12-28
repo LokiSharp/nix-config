@@ -112,21 +112,24 @@ public-exposure:
   use {{utils_nu}} *;
   public-exposure
 
-# Load the requested administrator keys for eight hours, skipping keys already in the agent.
+# Load daily SSH keys for eight hours. Use vps-ed25519 for the VPS fallback or all for all four.
 [group('deployment')]
 [positional-arguments]
-ssh-add group="all":
+ssh-add group="daily":
   #!/usr/bin/env bash
   set -euo pipefail
   git_key=nixos-bootstrap/id_ed25519.pub
   home_key=vars/ssh/id_mldsa44_ed25519.pub
   vps_key=vars/ssh/id_mldsa44_ed25519_vps.pub
+  vps_ed25519=vars/ssh/id_ed25519_vps.pub
   case "$1" in
-    all) keys=("$home_key" "$vps_key" "$git_key") ;;
+    daily) keys=("$home_key" "$vps_key" "$git_key") ;;
+    all) keys=("$home_key" "$vps_key" "$git_key" "$vps_ed25519") ;;
     git) keys=("$git_key") ;;
     home) keys=("$home_key") ;;
     vps) keys=("$vps_key") ;;
-    *) echo "Usage: just ssh-add [all|home|vps|git]" >&2; exit 2 ;;
+    vps-ed25519) keys=("$vps_ed25519") ;;
+    *) echo "Usage: just ssh-add [daily|all|home|vps|vps-ed25519|git]" >&2; exit 2 ;;
   esac
   ssh-add -l >/dev/null || [[ $? == 1 ]]
   missing=()

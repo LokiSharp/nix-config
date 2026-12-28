@@ -36,10 +36,10 @@ ssh loki-sharp@rescue-vultr-jp.slk.moe
 
 `rescue-` 别名使用对应组的 Ed25519 管理密钥，地址和端口与正常连接一致，且不复用已有会话。VPS 短名和 Colmena 域名默认仍选用 VPS 专用的 ML-DSA 混合密钥。公网 SSH 端口不变。
 
-家庭三台在入站防火墙上限制来自管理网络的新 SSH 连接。ZeroTier 只保留另外两台家庭主机的 SLK 来源，
-Tailscale 拒绝清单中的 VPS 来源。家庭 LAN、已有连接、VM 主动管理 VPS 的路径不变。
+家庭主机及 VPS 均在入站防火墙上限制来自管理网络的新 SSH 连接。ZeroTier 只保留家庭主机的 SLK 来源，
+Tailscale 拒绝清单中的其他 VPS 来源。家庭 LAN、公网入口、已有连接、VM 主动管理所有节点的路径不变。
 从 VM 使用 `just tailscale-ssh-sources` 核对 Tailscale 地址，使用 `just zerotier-members` 核对 SLK 成员。
-参见[访问规则和验证方法](vps-access-plan.md#p1-5b-家庭主机的-ssh-入站限制)。
+参见[家庭主机](vps-access-plan.md#p1-5b-家庭主机的-ssh-入站限制)和 [VPS](vps-access-plan.md#p1-5d-vps-之间的-ssh-入站限制) 的访问规则和验证方法。
 
 这组配置限制单把管理员密钥泄露时的影响范围。VM 仍能管理两组主机，若 VM 被控制，已解锁的 agent 仍可能被用来登录其他主机。轮换 VPS 密钥时先追加新公钥，逐台用独立连接验证普通用户和 root，再切换客户端并撤销旧授权。回滚至过渡版本会重新授予旧密钥访问权限。
 

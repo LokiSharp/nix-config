@@ -73,6 +73,28 @@ def alias(root, peer, address, via):
     run("ip", "-n", root, "route", "add", address, "via", via)
 
 
+def management_paths(root, index, slk, tail):
+    # Each link carries a trusted client and a separate registered VPS.
+    # Bind sources explicitly so the kernel cannot pick the wrong alias.
+    with open("/etc/vps.json") as f:
+        vps = json.load(f)
+    allowed, denied = [], []
+    for peer, iface, net, v4, v6 in [
+        (slk, "zt-slk0", "slk-net", "198.18.0.", "fdbc:f9dc:67ad::"),
+        (tail, "tailscale0", "tailscale", "100.64.0.", "fd7a:115c:a1e0::"),
+    ]:
+        link(root, iface, peer,
+             (f"{v4}{index}/24", f"{v4}11/24"),
+             (f"{v6}{index}/64", f"{v6}11/64"))
+        for family, prefix in [("IPv4", v4), ("IPv6", v6)]:
+            trusted, dst = prefix + "11", f"{prefix}{index}"
+            source = vps[net][family]
+            alias(root, peer, source, trusted)
+            allowed.extend([(peer, dst, 22, trusted), (peer, dst, 443, source)])
+            denied.append((peer, dst, 22, source))
+    return allowed, denied
+
+
 # All test listeners echo a fixed payload. No service credentials are used.
 listener = """
 import selectors, socket, sys
@@ -194,9 +216,7 @@ link("router", "dn42-chimon", "chimon",
 link("router", "dn42-sunnet", "sunnet",
      ("172.21.100.191/31", "172.21.100.190/31"),
      ("fd42:bb::1/64", "fd42:bb::2/64"))
-link("router", "zt-slk0", "slk",
-     ("198.18.0.2/24", "198.18.0.3/24"),
-     ("fdbc:f9dc:67ad::2/64", "fdbc:f9dc:67ad::3/64"))
+router_allowed, router_ssh = management_paths("router", 2, "slk", "router-tail")
 link("router", "ens3", "public",
      ("203.0.114.1/24", "203.0.114.2/24"),
      ("2001:db9::1/64", "2001:db9::2/64"))
@@ -204,8 +224,8 @@ addr("router", "dn42-sunnet", "fe80::3888/64")
 addr("sunnet", "eth0", "fe80::3088:190/64")
 for address in ("172.20.190.2", "fd6a:11d4:cacb::2", "172.20.190.53", "fd6a:11d4:cacb::53"):
     addr("router", "lo", address)
-alias("router", "slk", "172.20.190.3", "198.18.0.3")
-alias("router", "slk", "fd6a:11d4:cacb::3", "fdbc:f9dc:67ad::3")
+alias("router", "slk", "172.20.190.3", "198.18.0.11")
+alias("router", "slk", "fd6a:11d4:cacb::3", "fdbc:f9dc:67ad::11")
 alias("router", "chimon", "172.22.6.1", "172.21.65.161")
 alias("router", "sunnet", "fdbc:f9dc:67ad:99::2", "fd42:bb::2")
 alias("router", "sunnet", "10.89.0.2", "172.21.100.190")
@@ -230,8 +250,10 @@ verify("router", [
     ("slk", "fd42:bb::2", 443, "fd6a:11d4:cacb::3"),
     ("router", "172.21.65.161", 443, "172.20.190.2"),
     ("public", "203.0.114.1", 22),
-    ("slk", "198.18.0.2", 22),
+    ("public", "2001:db9::1", 22),
+    *router_allowed,
 ], [
+    *router_ssh,
     ("chimon", "172.20.190.2", 179, "172.22.6.1"),
     ("sunnet", "172.20.190.53", 179),
     ("chimon", "172.20.190.2", 22),
@@ -252,7 +274,7 @@ verify("router", [
 ], [
     ("chimon", "172.20.190.2", 22),
     ("sunnet", "fd6a:11d4:cacb::3", 443),
-])
+], preserved=router_ssh)
 for address in ("172.20.190.2", "fd6a:11d4:cacb::2", "172.20.190.3", "fd6a:11d4:cacb::3"):
     run(*host("chimon", "ping", "-c", "1", "-W", "2", address))
 
@@ -271,27 +293,7 @@ for name, index, last in (("home", 0, 250), ("app", 1, 250), ("redis", 1, 2)):
 link("server", "ens18", "lan",
      ("192.168.0.12/24", "192.168.0.11/24"),
      ("2001:db9:1::1/64", "2001:db9:1::2/64"))
-link("server", "zt-slk0", "admin",
-     ("198.18.0.12/24", "198.18.0.11/24"),
-     ("fdbc:f9dc:67ad::12/64", "fdbc:f9dc:67ad::11/64"))
-link("server", "tailscale0", "tail",
-     ("100.64.0.12/24", "100.64.0.11/24"),
-     ("fd7a:115c:a1e0::12/64", "fd7a:115c:a1e0::11/64"))
-# Model a VPS and a trusted client on each of the same two interfaces.
-with open("/etc/vps.json") as f:
-    vps = json.load(f)
-vps_ssh = []
-vps_https = []
-for peer, net, family, gateway, dst in [
-    ("admin", "slk-net", "IPv4", "198.18.0.11", "198.18.0.12"),
-    ("admin", "slk-net", "IPv6", "fdbc:f9dc:67ad::11", "fdbc:f9dc:67ad::12"),
-    ("tail", "tailscale", "IPv4", "100.64.0.11", "100.64.0.12"),
-    ("tail", "tailscale", "IPv6", "fd7a:115c:a1e0::11", "fd7a:115c:a1e0::12"),
-]:
-    source = vps[net][family]
-    alias("server", peer, source, gateway)
-    vps_ssh.append((peer, dst, 22, source))
-    vps_https.append((peer, dst, 443, source))
+server_allowed, server_ssh = management_paths("server", 12, "admin", "tail")
 for address in ("203.0.114.8", "169.254.169.254", "172.20.190.2"):
     alias("server", "lan", address, "192.168.0.11")
 service("server", 22, 53, 443, 5432, 9100)
@@ -332,14 +334,10 @@ verify("server", [
     ("server", "127.0.0.1", 8080),
     ("app", "203.0.114.8", 443),
     ("home", "203.0.114.8", 443),
-    ("admin", "198.18.0.12", 22),
-    ("admin", "fdbc:f9dc:67ad::12", 22),
-    ("tail", "100.64.0.12", 22),
-    ("tail", "fd7a:115c:a1e0::12", 22),
     ("lan", "192.168.0.12", 22),
-    *vps_https,
+    *server_allowed,
 ], [
-    *vps_ssh,
+    *server_ssh,
     ("redis", "10.89.0.1", 5432),
     ("redis", "203.0.114.8", 443),
     ("app", "10.89.0.1", 22),
@@ -361,7 +359,7 @@ verify("server", [
 ], [
     ("app", "192.168.0.11", 443),
     ("home", "10.88.0.1", 22),
-], preserved=vps_ssh)
+], preserved=server_ssh)
 for process in servers:
     process.terminate()
     process.wait(timeout=5)

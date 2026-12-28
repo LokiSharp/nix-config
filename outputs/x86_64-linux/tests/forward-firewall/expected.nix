@@ -8,7 +8,7 @@ lib.genAttrs (builtins.attrNames outputs.nixosConfigurations) (_: {
   localOnlyBeforeAccept = true;
   localRoutesNotExported = true;
   noBlanketZerotierAccess = true;
-  homeSshIsolation = true;
+  managementSshIsolation = true;
   ibgpIngressMatchesPeers = true;
   slkOspfAllowed = true;
   slkRoutedForward = true;

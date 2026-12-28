@@ -27,7 +27,7 @@ in
     };
   };
 
-  # Home SSH has source restrictions in home-ssh.nix. Published web ports, ICMP,
+  # ssh-ingress.nix limits new SLK SSH connections to home sources. Web ports, ICMP,
   # and UDP 9993 stay open through the shared firewall. Exporter ports are
   # limited to Server-NixOS on this interface. Hosts that run BIRD allow
   # OSPF and forwarded SLK routes separately.

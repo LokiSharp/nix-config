@@ -486,7 +486,8 @@ in
       network-boundaries = pkgs.testers.runNixOSTest (import ../tests/network-boundaries.nix {
         router = nixosConfigurations.Vultr-JP.config;
         server = nixosConfigurations.Server-NixOS.config;
-        inherit (mylib.hosts.vultr-jp.networks) tailscale slk-net;
+        # A separate VPS acts as the client for both destinations.
+        inherit (mylib.hosts.racknerd-us-ny.networks) tailscale slk-net;
       });
 
       proxy-egress = pkgs.testers.runNixOSTest (import ../tests/proxy-egress.nix {

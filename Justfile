@@ -184,7 +184,7 @@ zerotier-members:
   }
   print ($result.stdout | str trim)
 
-# Verify the home SSH firewall's VPS addresses against the local Tailscale view
+# Verify the SSH firewall's VPS addresses against the local Tailscale view
 [linux]
 [group('deployment')]
 tailscale-ssh-sources:

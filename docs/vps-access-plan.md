@@ -1,6 +1,7 @@
-# VPS 访问家庭服务
+# VPS 管理网络和家庭服务访问
 
-P1-5b 已在配置中实现。P1-5c 及后续阶段仍是设计，尚未为任何 VPS 新增数据库访问权限。
+家庭主机和 VPS 均已配置管理网络的 SSH 入站限制。VPS 之间的限制见 [P1-5d](#p1-5d-vps-之间的-ssh-入站限制)。
+按应用授权 PostgreSQL 和收紧路由转发仍是方案，尚未为任何 VPS 新增数据库访问权限。
 
 ## P1-5b 家庭主机的 SSH 入站限制
 
@@ -26,8 +27,8 @@ ZeroTier 控制器已授权的九个成员与清单相符，双栈接口地址�
 
 ### 生效范围
 
-只对 [家庭清单](../vars/networking.nix) 中的 Test、Server、VM 生效。
-由[家庭 SSH 防火墙模块](../modules/nixos/base/remote/home-ssh.nix)生成 [nftables 的 `earlyInputRules`](../modules/nixos/base/firewall.nix)，在通用端口放行前，
+本节说明[家庭清单](../vars/networking.nix)中的 Test、Server、VM。
+[SSH 防火墙模块](../modules/nixos/base/remote/ssh-ingress.nix)生成 [nftables 的 `earlyInputRules`](../modules/nixos/base/firewall.nix)，在通用端口放行前，
 分别检查 IPv4 和 IPv6。只对 `ct state new` 且目标为本机 `sshPort` 的 TCP 流量增加限制。
 
 | 入接口 | 新增的丢弃条件 | 保持原有处理的流量 |
@@ -40,10 +41,11 @@ ZeroTier 控制器已授权的九个成员与清单相符，双栈接口地址�
 Tailscale 双栈地址记录在各 VPS 的 `host.nix` 中，使用 `networks.tailscale.IPv4` 和 `networks.tailscale.IPv6`。
 它们只用于来源匹配，不负责分配地址。部署前、节点重新注册或[地址变更](https://tailscale.com/docs/concepts/ip-and-dns-addresses)时，
 从 VM 执行 `just tailscale-ssh-sources` 和 `just zerotier-members`。前者比较当前仓库与本机可见的 Tailscale 节点，
-后者比较 OVH 已部署的清单与控制器。名称重复或地址变化时，先核实设备，再更新元数据并重新部署家庭三台。
+后者比较 OVH 已部署的清单与控制器。名称重复或地址变化时，先核实设备，再更新元数据。
+新增、移除或更换 VPS 的 Tailscale 地址后，重新部署使用该来源清单的家庭主机及其他 VPS。
 旧清单可能漏拦新地址或误拦复用旧地址的设备。源地址检查不能替代节点身份校验。
 
-已有 SSH 连接不主动断开。此阶段保持六台 VPS 的防火墙、公网 SSH、BIRD 转发、
+已有 SSH 连接不主动断开。P1-5b 首次部署时保持六台 VPS 的防火墙、公网 SSH、BIRD 转发、
 PostgreSQL 认证及监听端口不变。通过公网或其他未覆盖路径的访问仍受原规则约束。
 
 ### 离线验证与上线顺序
@@ -99,9 +101,31 @@ access.postgresql = {
 另行保留 [OVH 到 Server 的三项 HTTPS 探测](../outputs/x86_64-linux/src/ovh-ca-east-bhs.nix)，
 包括 Gitea、VictoriaMetrics 和 Alertmanager。网络层限定 443 的来源和目标，具体域名、方法和路径由 Caddy 限制。
 
+## P1-5d VPS 之间的 SSH 入站限制
+
+在每台 VPS 的 `input` 链检查发往本机 SSH 端口的新连接，IPv4 和 IPv6 应用相同条件。
+规则不影响已建立的 SSH 连接、BIRD 路由转发、Web、代理或监控。
+
+| 入接口 | 新建 SSH 连接的处理 |
+| --- | --- |
+| `zt-slk0` | 仅 VM、Server、Test 的 SLK 单机地址继续按原规则处理 |
+| `tailscale0` | 丢弃其他已登记 VPS 的来源，保留个人设备及家庭主机 |
+| 公网及其他接口 | 原规则不变。其他 VPS 仍可尝试公网 SSH，登录需要有效凭据 |
+
+来源清单取自主机元数据，排除接收端自身。在 VM 上先核对两个管理网络的清单。
+运行 `just eval-test forward-firewall public-ssh-port` 和 `just check network-boundaries`。
+回归测试同时验证 VPS 和家庭接收端的双栈 SSH 拒绝、可信来源放行、已有连接保持和 HTTPS 可用。
+
+先在普通 VPS 上保留回滚会话并切换。从 VM 以日常、备用和健康检查身份分别新建连接，
+核对两条管理网络、原有公网入口、BIRD 邻居和监控。从其他 VPS 确认目标 SSH 端口的新连接
+被阻止，并核对目标机四条规则的计数。逐台验收后再继续，控制器和边界路由节点放在后面。
+
+路由转发另行评估。ZeroTier 控制器还发布各节点子网和单机路由。
+如需调整 `forward`，先按方向和用途统计拟拦截流量，确认子网、DN42 和 Loki-Net 的依赖。
+
 ## 验收和撤权
 
-- SSH 先在 Test 验证，保留现有会话并用独立连接检查允许和拒绝的路径。按[部署流程](deployment-rollout.md)分批继续。
+- SSH 按目标组选择首台，保留现有会话并用独立连接检查允许和拒绝的路径。按[部署流程](deployment-rollout.md)分批继续。
 - 数据库先在隔离环境验证无授权、正确授权、错误来源、错误库或角色、非 TLS 和只读写入。再验证 Gitea、Sub2API、监控和备份。上线时先收紧认证和权限，最后放行指定来源。
 - 撤权时先阻止新连接，撤销对应登录和凭据，检查并结束该应用残留的会话。验证无法重连，保留业务数据。
-- P1-5d 单独评估 VPS 间的路由转发。P1-5e 再评估 ZeroTier 身份校验，现阶段不把来源 IP 当作节点身份的唯一证明。
+- P1-5e 再评估 ZeroTier 身份校验，现阶段不把来源 IP 当作节点身份的唯一证明。

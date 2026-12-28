@@ -17,7 +17,7 @@ in
 
   # Do not accept every packet on tailscale0. These hosts do not advertise
   # subnet or exit routes, so forwarded tailnet traffic is not required.
-  # Home SSH filters VPS sources in home-ssh.nix. Published web ports, ICMP and
+  # ssh-ingress.nix filters VPS sources for SSH. Published web ports, ICMP and
   # UDP 41641 stay open. Exporter ports are limited to Server-NixOS here.
   # PeerAPI and Taildrop listen on runtime ports and get no blanket exception.
 

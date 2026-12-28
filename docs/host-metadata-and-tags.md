@@ -120,7 +120,7 @@ networks.loki-net = {
 - DN42 anycast DNS 必须同时启用 DN42。
 - 每台主机都必须声明 `role` 和 `kind`；已启用的网络必须具备必要地址。
 - 设置 ZeroTier `nodeId` 时必须启用 ZeroTier；控制器自身可以启用 ZeroTier 而不填写 `nodeId`。
-- 启用 Tailscale 的 VPS 需要填入 `networks.tailscale.IPv4` 和 `networks.tailscale.IPv6`，取值为 `tailscale ip -4`、`tailscale ip -6` 显示的单机地址。地址必须唯一。更新后在 VM 上用 `just tailscale-ssh-sources` 核对，并按[访问规则](vps-access-plan.md)更新家庭三台的入站过滤。
+- 启用 Tailscale 的 VPS 需要填入 `networks.tailscale.IPv4` 和 `networks.tailscale.IPv6`，取值为 `tailscale ip -4`、`tailscale ip -6` 显示的单机地址。地址必须唯一。更新后在 VM 上用 `just tailscale-ssh-sources` 核对，并按[访问规则](vps-access-plan.md)更新家庭主机和其他 VPS 的入站过滤。
 - ZeroTier `nodeId` 必须是 10 位小写十六进制字符串。
 - `deployment.extraTags` 不得包含空值或重复项。
 

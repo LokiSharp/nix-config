@@ -209,6 +209,7 @@ in
           zerotier = host.features.zerotier.enable;
         };
         networks = {
+          inherit (host.networks) tailscale;
           slk-net = {
             ipv4 = if host.features.zerotier.nodeId != null then host.networks.slk-net.IPv4 else "";
             ipv6 = if host.features.zerotier.nodeId != null then host.networks.slk-net.IPv6 else "";
@@ -485,6 +486,7 @@ in
       network-boundaries = pkgs.testers.runNixOSTest (import ../tests/network-boundaries.nix {
         router = nixosConfigurations.Vultr-JP.config;
         server = nixosConfigurations.Server-NixOS.config;
+        inherit (mylib.hosts.vultr-jp.networks) tailscale slk-net;
       });
 
       proxy-egress = pkgs.testers.runNixOSTest (import ../tests/proxy-egress.nix {

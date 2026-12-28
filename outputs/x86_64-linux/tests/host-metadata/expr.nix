@@ -33,6 +33,11 @@ let
     kind = "vm";
     networks.slk-net.IPv4 = "198.18.0.14";
   };
+  missingTailscaleHost = evalHost {
+    role = "server";
+    kind = "vps";
+    features.tailscale.enable = true;
+  };
   mkGlobalHost =
     { index
     , nodeId
@@ -78,10 +83,13 @@ let
     (mkGlobalFixtureHost 1 "0000000001" "" "" "" "")
     (mkGlobalFixtureHost 1 "0000000002" "" "" "" "")
   ];
-  duplicateAddressErrors = mylib.globalHostValidationErrors [
+  duplicateAddressErrors = mylib.globalHostValidationErrors (map
+    (host: lib.recursiveUpdate host {
+      networks.tailscale = { IPv4 = "100.64.12.1"; IPv6 = "fd7a:115c:a1e0::12:1"; };
+    }) [
     (mkGlobalFixtureHost 1 "0000000001" "172.20.0.1" "fd00::1" "10.0.0.1" "fd01::1")
     (mkGlobalFixtureHost 2 "0000000001" "172.20.0.1" "fd00::1" "10.0.0.1" "fd01::1")
-  ];
+  ]);
   legacyTags = [
     "server"
     "client"
@@ -116,6 +124,9 @@ in
 
   globalValidation = {
     validMetadataAccepted = validGlobalErrors == [ ];
+    missingTailscaleAddressesRejected = lib.any (lib.hasInfix "networks.tailscale") missingTailscaleHost.validationErrors;
+    duplicateTailscaleIPv4Rejected = builtins.elem "Tailscale IPv4 addresses must be unique" duplicateAddressErrors;
+    duplicateTailscaleIPv6Rejected = builtins.elem "Tailscale IPv6 addresses must be unique" duplicateAddressErrors;
     duplicateIndexRejected =
       builtins.elem "managed network indexes must be unique" duplicateIndexErrors;
     duplicateZerotierNodeIdRejected =

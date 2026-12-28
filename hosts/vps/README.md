@@ -22,6 +22,11 @@ sudo swapon /swap/swapfile
 
 ## 3. 首次部署
 
+启用 Tailscale 的 VPS 需要在 `host.nix` 填写该设备已获分配的[双栈地址](../../docs/host-metadata-and-tags.md#一致性约束)。
+新设备尚未注册时，可以先不启用该功能。通过控制台或公网 SSH 保留管理入口，
+在初始系统上注册 Tailscale 并持久化设备状态后，填入地址并启用服务。
+在 VM 上用 `just tailscale-ssh-sources` 核对，再更新家庭三台的[SSH 入站规则](../../docs/vps-access-plan.md)。
+
 启用 sing-box 的节点需要先按[代理出口说明](../../docs/security-baseline.md#本机-ipv6-前缀文件)
 准备本机前缀文件。使用 impermanence 时确认文件已经写入持久化的 `/var/lib`，
 并验证目标系统可在 `/var/lib/sing-box-egress/home-v6.nft` 读取它。

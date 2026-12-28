@@ -184,6 +184,26 @@ zerotier-members:
   }
   print ($result.stdout | str trim)
 
+# Verify the home SSH firewall's VPS addresses against the local Tailscale view
+[linux]
+[group('deployment')]
+tailscale-ssh-sources:
+  #!/usr/bin/env nu
+  let select = 'hosts: builtins.mapAttrs (_: h: if h.kind == "vps" && h.features.tailscale then h.networks.tailscale else null) hosts'
+  let sources = (^nix eval --json .#deploymentHostMetadata --apply $select | from json | transpose name ips | where ips != null)
+  let status = (^tailscale status --json | from json)
+  if $status.BackendState != "Running" or ($sources | is-empty) {
+    error make {msg: "Tailscale is not running or the VPS address inventory is empty"}
+  }
+  let nodes = ($status.Peer | values | append $status.Self)
+  for source in $sources {
+    let peers = ($nodes | where {|peer| ($peer.HostName | str lowercase) == ($source.name | str lowercase) })
+    if ($peers | length) != 1 or ($peers.0.TailscaleIPs | sort) != ([$source.ips.IPv4 $source.ips.IPv6] | sort) {
+      error make {msg: $"($source.name): missing or ambiguous peer, or changed Tailscale addresses. Verify the device before updating host.nix."}
+    }
+  }
+  print $"[PASS] Verified Tailscale SSH sources for ($sources | length) VPS hosts"
+
 # Preview reboot requirements without applying changes (all nodes or selected names)
 [linux]
 [group('deployment')]

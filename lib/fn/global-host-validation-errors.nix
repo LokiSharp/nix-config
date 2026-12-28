@@ -11,6 +11,7 @@ let
     )
     hosts;
   zerotierHosts = lib.filter (host: host.features.zerotier.nodeId != null) hosts;
+  tailscaleHosts = lib.filter (host: (host.networks.tailscale or null) != null) hosts;
   dn42Hosts = lib.filter (host: host.networks.dn42.enable) hosts;
   lokiNetHosts = lib.filter (host: host.networks.loki-net.enable) hosts;
 
@@ -21,6 +22,12 @@ lib.optional (!isUnique (map (host: host.index) indexedHosts)) "managed network 
 ++ lib.optional
   (!isUnique (map (host: host.features.zerotier.nodeId) zerotierHosts))
   "ZeroTier node IDs must be unique"
+++ lib.optional
+  (!isUnique (map (host: host.networks.tailscale.IPv4) tailscaleHosts))
+  "Tailscale IPv4 addresses must be unique"
+++ lib.optional
+  (!isUnique (map (host: host.networks.tailscale.IPv6) tailscaleHosts))
+  "Tailscale IPv6 addresses must be unique"
 ++ lib.optional
   (!nonEmptyUnique (map (host: host.networks.dn42.IPv4) dn42Hosts))
   "DN42 IPv4 addresses must be unique"

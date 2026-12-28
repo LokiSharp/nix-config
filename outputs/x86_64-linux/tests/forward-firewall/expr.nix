@@ -60,6 +60,25 @@ lib.mapAttrs
       noBlanketZerotierAccess =
         !(builtins.elem ''iifname "zt-slk0" accept'' inputLines)
         && !(builtins.elem ''oifname "zt-slk0" accept'' inputLines);
+      homeSshIsolation =
+        let
+          homes = [ "Server-NixOS" "Test-NixOS" "VM-NixOS" ];
+          homePeers = map (n: mylib.hosts.${lib.toLower n}.networks.slk-net) (lib.remove name homes);
+          vpsPeers = map (node: node.networks.tailscale)
+            (lib.filter (node: node.kind == "vps" && node.features.tailscale.enable) (lib.attrValues mylib.hosts));
+          port = "tcp dport ${toString host.sshPort} ct state new";
+          rules = lib.filter (lib.hasInfix port) inputLines;
+          covers = prefix: peers: family:
+            let values = lib.concatMapStringsSep ", " (peer: peer.${family}) peers;
+            in builtins.elem "${prefix} { ${values} } counter drop" earlyInput;
+        in
+        if builtins.elem name homes then
+          lib.length rules == 4
+          && covers ''iifname "zt-slk0" ${port} ip saddr !='' homePeers "IPv4"
+          && covers ''iifname "zt-slk0" ${port} ip6 saddr !='' homePeers "IPv6"
+          && covers ''iifname "tailscale0" ${port} ip saddr'' vpsPeers "IPv4"
+          && covers ''iifname "tailscale0" ${port} ip6 saddr'' vpsPeers "IPv6"
+        else rules == [ ];
       ibgpIngressMatchesPeers =
         let
           protocols = config.deployment.healthChecks.requiredBirdProtocols;

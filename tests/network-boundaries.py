@@ -1,5 +1,6 @@
 """Exercise the rendered filters with TCP/UDP endpoints on disconnected links."""
 
+import json
 import subprocess
 import sys
 
@@ -160,7 +161,7 @@ def connect(ns, dst, port, src="", mode="tcp", expected="ok"):
     assert proc.wait(timeout=4) == 0
 
 
-def verify(ns, allows, blocks, tracked):
+def verify(ns, allows, blocks, tracked, preserved=()):
     print(ns, "validate endpoints before filtering", len(allows), len(blocks))
     # Activate connection tracking before opening sockets, including on
     # the encapsulated UDP path. Do not assign any verdict in this table.
@@ -170,7 +171,11 @@ def verify(ns, allows, blocks, tracked):
     for test in allows + blocks:
         connect(*test)
     existing = [connect(*test, mode="keep") for test in tracked]
+    retained = [connect(*test, mode="keep") for test in preserved]
     run(*host(ns, "nft", "-f", f"/etc/{ns}.nft"))
+    for test, proc in zip(preserved, retained):
+        result = proc.communicate("repeat\n", timeout=5)[0].strip()
+        assert proc.returncode == 0 and result == "ok", (test, result)
     for test, proc in zip(tracked, existing):
         result = proc.communicate("repeat\n", timeout=5)[0].strip()
         assert proc.returncode == 0 and result == "blocked", (test, result)
@@ -272,6 +277,21 @@ link("server", "zt-slk0", "admin",
 link("server", "tailscale0", "tail",
      ("100.64.0.12/24", "100.64.0.11/24"),
      ("fd7a:115c:a1e0::12/64", "fd7a:115c:a1e0::11/64"))
+# Model a VPS and a trusted client on each of the same two interfaces.
+with open("/etc/vps.json") as f:
+    vps = json.load(f)
+vps_ssh = []
+vps_https = []
+for peer, net, family, gateway, dst in [
+    ("admin", "slk-net", "IPv4", "198.18.0.11", "198.18.0.12"),
+    ("admin", "slk-net", "IPv6", "fdbc:f9dc:67ad::11", "fdbc:f9dc:67ad::12"),
+    ("tail", "tailscale", "IPv4", "100.64.0.11", "100.64.0.12"),
+    ("tail", "tailscale", "IPv6", "fd7a:115c:a1e0::11", "fd7a:115c:a1e0::12"),
+]:
+    source = vps[net][family]
+    alias("server", peer, source, gateway)
+    vps_ssh.append((peer, dst, 22, source))
+    vps_https.append((peer, dst, 443, source))
 for address in ("203.0.114.8", "169.254.169.254", "172.20.190.2"):
     alias("server", "lan", address, "192.168.0.11")
 service("server", 22, 53, 443, 5432, 9100)
@@ -313,8 +333,13 @@ verify("server", [
     ("app", "203.0.114.8", 443),
     ("home", "203.0.114.8", 443),
     ("admin", "198.18.0.12", 22),
+    ("admin", "fdbc:f9dc:67ad::12", 22),
+    ("tail", "100.64.0.12", 22),
+    ("tail", "fd7a:115c:a1e0::12", 22),
     ("lan", "192.168.0.12", 22),
+    *vps_https,
 ], [
+    *vps_ssh,
     ("redis", "10.89.0.1", 5432),
     ("redis", "203.0.114.8", 443),
     ("app", "10.89.0.1", 22),
@@ -336,7 +361,7 @@ verify("server", [
 ], [
     ("app", "192.168.0.11", 443),
     ("home", "10.88.0.1", 22),
-])
+], preserved=vps_ssh)
 for process in servers:
     process.terminate()
     process.wait(timeout=5)

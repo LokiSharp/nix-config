@@ -1,4 +1,4 @@
-{ router, server }:
+{ router, server, tailscale, slk-net }:
 let
   rules = config: ''
     table inet filter {
@@ -20,6 +20,7 @@ in
     environment.etc = {
       "router.nft".text = rules router;
       "server.nft".text = rules server;
+      "vps.json".text = builtins.toJSON { inherit tailscale slk-net; };
     };
   };
   testScript = ''

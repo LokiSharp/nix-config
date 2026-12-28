@@ -36,6 +36,11 @@ ssh loki-sharp@rescue-vultr-jp.slk.moe
 
 `rescue-` 别名使用对应组的 Ed25519 管理密钥，地址和端口与正常连接一致，且不复用已有会话。VPS 短名和 Colmena 域名默认仍选用 VPS 专用的 ML-DSA 混合密钥。公网 SSH 端口不变。
 
+家庭三台在入站防火墙上限制来自管理网络的新 SSH 连接。ZeroTier 只保留另外两台家庭主机的 SLK 来源，
+Tailscale 拒绝清单中的 VPS 来源。家庭 LAN、已有连接、VM 主动管理 VPS 的路径不变。
+从 VM 使用 `just tailscale-ssh-sources` 核对 Tailscale 地址，使用 `just zerotier-members` 核对 SLK 成员。
+参见[访问规则和验证方法](vps-access-plan.md#p1-5b-家庭主机的-ssh-入站限制)。
+
 这组配置限制单把管理员密钥泄露时的影响范围。VM 仍能管理两组主机，若 VM 被控制，已解锁的 agent 仍可能被用来登录其他主机。轮换 VPS 密钥时先追加新公钥，逐台用独立连接验证普通用户和 root，再切换客户端并撤销旧授权。回滚至过渡版本会重新授予旧密钥访问权限。
 
 部署检查账号使用[专用命令限制](deployment-rollout.md#普通用户与-root-检查)。
@@ -66,6 +71,8 @@ loki-sharp 可用 `psql -U postgres` 管理数据库。Gitea 使用同名数据�
 
 切换后检查 Gitea 的 `/api/healthz` 和本机 `http://127.0.0.1:9187/metrics`
 中的 `pg_up 1`。已建立的数据库连接不会因认证规则变化重新认证。
+
+计划从 VPS 访问数据库时，参见[PostgreSQL 按应用授权方案](vps-access-plan.md#p1-5c-按应用授权-postgresql)。数据库授权部分尚未实施。
 
 ## Audit
 
@@ -127,7 +134,7 @@ done
 
 - `networking.nftables.enable = true`
 - legacy `networking.firewall.enable = false`
-- nftables ruleset 中允许主机元数据声明的 SSH TCP 端口
+- nftables 先检查入接口和来源限制，再放行主机元数据声明的 SSH TCP 端口
 - input 和 forward 链先检查 DN42 与 Podman 的接口限制，再执行通用的已建立连接、端口和路由放行规则
 - 其他转发流量默认计数并丢弃
 - 公网节点只暴露 flake metadata 中声明的预期 TCP 端口

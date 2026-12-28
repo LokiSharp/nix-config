@@ -10,6 +10,8 @@ let
     || config.networks.dn42.enable
     || config.networks.loki-net.enable;
   indexString = if hasIndex then builtins.toString config.index else "";
+  octet = "([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])";
+  hextet = "[1-9a-f][0-9a-f]{0,3}";
 
   enabledFeatures =
     lib.optional config.features.diskHealth.enable "disk-health"
@@ -155,6 +157,9 @@ in
             config.networks.loki-net.enable && config.networks.loki-net.IPv6 == ""
           ) "networks.loki-net.enable requires networks.loki-net.IPv6"
         ++ lib.optional
+          (config.kind == "vps" && config.features.tailscale.enable && config.networks.tailscale == null)
+          "Tailscale-enabled VPS hosts require networks.tailscale addresses for home SSH filtering"
+        ++ lib.optional
           (
             !config.features.zerotier.enable && config.features.zerotier.nodeId != null
           ) "features.zerotier.nodeId requires features.zerotier.enable"
@@ -214,6 +219,20 @@ in
     };
 
     networks = {
+      tailscale = lib.mkOption {
+        type = lib.types.nullOr (lib.types.submodule {
+          options = {
+            IPv4 = lib.mkOption {
+              type = lib.types.strMatching "100[.](6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])[.]${octet}[.]${octet}";
+            };
+            IPv6 = lib.mkOption {
+              type = lib.types.strMatching "fd7a:115c:a1e0::${hextet}(:(0|${hextet}))?";
+            };
+          };
+        });
+        default = null;
+        description = "Assigned Tailscale host addresses used by the home SSH firewall.";
+      };
       slk-net = {
         IPv4 = lib.mkOption {
           type = lib.types.str;

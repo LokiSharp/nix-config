@@ -17,8 +17,8 @@ in
 
   # Do not accept every packet on tailscale0. These hosts do not advertise
   # subnet or exit routes, so forwarded tailnet traffic is not required.
-  # SSH, published web ports, ICMP, and UDP 41641 stay open through the shared
-  # firewall. Exporter ports are limited to Server-NixOS on this interface.
+  # Home SSH filters VPS sources in home-ssh.nix. Published web ports, ICMP and
+  # UDP 41641 stay open. Exporter ports are limited to Server-NixOS here.
   # PeerAPI and Taildrop listen on runtime ports and get no blanket exception.
 
   deployment.healthChecks.requiredUnits = lib.optional config.services.tailscale.enable "tailscaled";

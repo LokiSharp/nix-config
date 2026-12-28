@@ -11,6 +11,9 @@ _:
 
   globalValidation = {
     validMetadataAccepted = true;
+    missingTailscaleAddressesRejected = true;
+    duplicateTailscaleIPv4Rejected = true;
+    duplicateTailscaleIPv6Rejected = true;
     duplicateIndexRejected = true;
     duplicateZerotierNodeIdRejected = true;
     duplicateDn42IPv4Rejected = true;

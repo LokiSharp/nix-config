@@ -18,6 +18,10 @@ _:
     IPv6 = "2607:5300:60:6002::1";
   };
   networks = {
+    tailscale = {
+      IPv4 = "100.64.1.100";
+      IPv6 = "fd7a:115c:a1e0::5e35:f814";
+    };
     dn42 = {
       enable = true;
       anycastDns = true;

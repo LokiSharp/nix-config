@@ -27,6 +27,11 @@ with lib;
           default = true;
           description = "Enable Stage 1: Security Auditing (Auditd).";
         };
+        backlogLimit = mkOption {
+          type = types.ints.positive;
+          default = 1024;
+          description = "Kernel audit queue limit, including records buffered before auditd starts.";
+        };
       };
     };
 

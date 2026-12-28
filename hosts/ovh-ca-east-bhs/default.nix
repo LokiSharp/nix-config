@@ -20,15 +20,19 @@ in
     "modules/nixos/server/zerotierone-controller"
   ];
 
-  # Keep the regular zerotierone client profile out of this controller-only host.
-  modules.base.hardening."stage-2".enforceProfiles = [
-    "named"
-    "bird"
-    "caddy"
-    "sing-box"
-    "tailscale"
-    "zerotierone-controller"
-  ];
+  modules.base.hardening = {
+    # Leave room for the early boot burst before auditd attaches.
+    "stage-1".auditd.backlogLimit = 4096;
+    # Keep the regular zerotierone client profile out of this controller-only host.
+    "stage-2".enforceProfiles = [
+      "named"
+      "bird"
+      "caddy"
+      "sing-box"
+      "tailscale"
+      "zerotierone-controller"
+    ];
+  };
 
   systemd.network.enable = true;
   systemd.network.networks."10-wan" = {

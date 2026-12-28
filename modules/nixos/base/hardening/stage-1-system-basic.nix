@@ -60,7 +60,7 @@ in
       };
       boot.kernelParams = [
         "audit=1"
-        "audit_backlog_limit=1024"
+        "audit_backlog_limit=${toString cfg."stage-1".auditd.backlogLimit}"
       ];
       environment.systemPackages = [ pkgs.audit ];
       deployment.healthChecks.requiredUnits = [ "auditd" "audit-metrics.timer" ];

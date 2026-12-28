@@ -79,10 +79,17 @@ loki-sharp 可用 `psql -U postgres` 管理数据库。Gitea 使用同名数据�
 当前 audit 模型：
 
 - kernel audit 通过 `audit=1` 启用
-- `audit_backlog_limit=1024`
+- `audit_backlog_limit` 默认 1024。RackNerd-US-NY 和 OVH-CA-EAST-BHS 使用 4096，给 auditd 启动前的记录留出空间。
 - `auditd` 启用
 - 本地 audit 规则通过 `audit-rules-local.service` 加载
 - `security.audit.enable` 有意 `mkForce false`，因为规则加载由 auditd / local service 处理
+
+通过 `modules.base.hardening."stage-1".auditd.backlogLimit` 按主机调整
+[内核启动队列](https://docs.kernel.org/6.18/admin-guide/kernel-parameters.html)。
+先用 `just deploy-plan <主机名>` 确认重启范围。切换系统后，新的上限要到下次引导才生效。
+在重启前记录 `lost`、`backlog` 及变化时间，重启后比对 `/proc/cmdline` 和
+`auditctl -s`，确认 `auditd` 接管后没有丢失，并等待[中央监控](monitoring-runbook.md#io审计和应用盘)收到新样本。
+历史丢失无法通过重启恢复，部署和健康检查均不主动清零计数。
 
 部署后运行时检查：
 

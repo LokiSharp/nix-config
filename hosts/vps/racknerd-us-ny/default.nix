@@ -18,14 +18,18 @@ in
     "modules/nixos/server/proxy.nix"
   ];
 
-  modules.base.hardening."stage-2".enforceProfiles = [
-    "named"
-    "bird"
-    "caddy"
-    "sing-box"
-    "zerotierone"
-    "tailscale"
-  ];
+  modules.base.hardening = {
+    # Leave room for the early boot burst before auditd attaches.
+    "stage-1".auditd.backlogLimit = 4096;
+    "stage-2".enforceProfiles = [
+      "named"
+      "bird"
+      "caddy"
+      "sing-box"
+      "zerotierone"
+      "tailscale"
+    ];
+  };
 
   systemd.network = {
     enable = true;

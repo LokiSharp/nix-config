@@ -17,7 +17,7 @@ let
           iifname "${device name peer}" ${family} saddr ${src} ${family} daddr ${dst} tcp sport 179 ct direction reply ct state established accept
         '';
       in
-      endpoint "ip" a.peerIPv4 a.myIPv4
+      lib.optionalString (!peer.peering.mpbgp) (endpoint "ip" a.peerIPv4 a.myIPv4)
       + endpoint "ip6" a.peerIPv6 a.myIPv6
       + endpoint "ip6" a.peerIPv6LinkLocal a.myIPv6LinkLocal)
     peers);

@@ -77,6 +77,7 @@ in
                 mpbgp = lib.mkOption {
                   type = lib.types.bool;
                   default = false;
+                  description = "Exchange both address families over the IPv6 link-local session, without a separate IPv4 BGP session.";
                 };
               };
             };
@@ -170,6 +171,15 @@ in
     );
     default = { };
   };
+
+  config.assertions = lib.mapAttrsToList
+    (name: peer: {
+      assertion = peer.peering.mpbgp -> (
+        peer.addressing.peerIPv6LinkLocal != null && peer.addressing.peerIPv6 == null
+      );
+      message = "DN42 peer ${name}: mpbgp requires a single link-local IPv6 neighbor.";
+    })
+    config.services.dn42;
 
   config.networking = {
     nftables = lib.mkIf this.networks.dn42.enable (import ./dn42-firewall.nix {

@@ -90,7 +90,7 @@ in
       builtins.mapAttrs
         (n: v: ''
           ${
-            if v.addressing.peerIPv4 != null then
+            if v.addressing.peerIPv4 != null && !v.peering.mpbgp then
               ''
                 protocol bgp ${v.peering.network}_${n}_v4 from dnpeers {
                   neighbor ${v.addressing.peerIPv4} as ${toString v.remoteASN};

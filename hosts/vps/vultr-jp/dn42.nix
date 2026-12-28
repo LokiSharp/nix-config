@@ -8,6 +8,9 @@
   services.dn42 = {
     sunnet = {
       remoteASN = 4242423088;
+      # One link-local BGP session carries both families. Keep the IPv4
+      # point-to-point address on the tunnel for the data plane.
+      peering.mpbgp = true;
       tunnel = {
         type = "wireguard";
         localPort = 23088;

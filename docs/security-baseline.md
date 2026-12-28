@@ -167,6 +167,14 @@ WireGuard 的 [AllowedIPs](https://www.wireguard.com/#cryptokey-routing) 保留�
 - 经 ZeroTier 仅允许清单中其他路由节点以各自的 DN42 地址发起访问，允许相应回包和对这些地址的 ping。
   不允许 DN42 对等体主动连接管理网、家庭网或公网。
 
+Vultr-JP 的 Sunnet 设置 `peering.mpbgp = true`。一条 IPv6 链路本地 BGP 会话通过
+[扩展下一跳](https://www.rfc-editor.org/rfc/rfc8950.html) 交换 IPv4 和 IPv6 路由。
+WireGuard 保留 IPv4 点对点地址，防火墙只为这个邻居的 IPv6 会话放行 TCP 179。
+Chimon 继续使用两条独立会话。用 `just eval-test dn42-peering forward-firewall` 和
+`just check network-boundaries` 检查配置。在 Vultr-JP 上核对
+`birdc show protocols all dn42_sunnet_v6` 中两个通道均为 UP，分别检查导入、导出数量，
+再用 `ip -4 route show proto bird dev dn42-sunnet` 确认 IPv4 路由已进入内核。
+
 Server-NixOS 只为声明的 Podman 客户端开放以下路径。两座网桥均使用 IPv4。
 
 | 来源 | 可主动连接的目标 |

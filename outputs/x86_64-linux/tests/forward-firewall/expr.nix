@@ -126,7 +126,7 @@ lib.mapAttrs
                 rule = family: remote: local: lib.optional (remote != null && local != null)
                   ''iifname "dn42-${peerName}" ${family} saddr ${remote} ${family} daddr ${local} tcp dport 179 accept'';
               in
-              rule "ip" a.peerIPv4 a.myIPv4
+              lib.optionals (!peer.peering.mpbgp) (rule "ip" a.peerIPv4 a.myIPv4)
               ++ rule "ip6" a.peerIPv6 a.myIPv6
               ++ rule "ip6" a.peerIPv6LinkLocal a.myIPv6LinkLocal)
             dn42Peers);

@@ -1,5 +1,6 @@
 _:
 {
+  controllerCheckOnlyOnOVH = true;
   defaultIPv4Absent = true;
   defaultIPv6Absent = true;
   serverMemberPresent = true;

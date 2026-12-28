@@ -188,6 +188,23 @@ sudo birdc 'show route export slk_ospf_v6 where ifname = "ens18"'
 在仓库中运行 `just check test-lan-isolation` 可在隔离虚拟机中验证双向转发和路由发布。
 本机进程发起的流量不经过 forward 链。如果 Test 本身失陷，保护同一局域网内的设备仍需在上游交换机或网关上分区并限制跨区访问。
 
+### ZeroTier 成员授权
+
+OVH 上的 SLK-NET 控制器按主机清单中的节点 ID 授权。主机退役或换钥时，先确认新身份
+已上线，再按旧 ID 在控制器[撤销授权](https://docs.zerotier.com/controller/#deauthorize-member)。
+名称和 IP 地址都可能复用。仅从 Git 删除节点不会撤销控制器里的历史授权。
+
+在 VM 上执行 `just zerotier-members` 可用现有健康检查账号核对控制器，不需要加载
+VPS 管理密钥。`just deploy-health OVH-CA-EAST-BHS` 的 ZeroTier 项也包含这项检查。
+两条命令都以 OVH **已经部署**的清单为准。未授权的历史记录可保留。
+
+- `extra` 表示仍获授权的清单外 ID，`missing` 表示清单内 ID 缺失或未获授权。
+- `changed` 表示名称、分配地址、自动分配设置或桥接权限不符。地址顺序不影响结果。
+- 检查只读，发现差异时返回失败。核查 ID 和用途后再处理，避免误撤换钥期间的管理入口。
+
+修改检查逻辑时运行 `just check zerotier-controller-members deployment-health-ssh`，
+修改主机清单时运行 `just eval-test zerotier-controller-routes host-metadata`。
+
 ### VPS 代理出口
 
 六台 VPS 上的 sing-box 先解析域名，再按目的地址拒绝内网连接。独立的 nftables 表

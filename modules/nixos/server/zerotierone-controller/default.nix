@@ -1,10 +1,29 @@
 { mylib
 , lib
 , config
+, pkgs
 , ...
 }:
 let
   configLib = mylib.withConfig config;
+  controller = config.services.zerotierone.controller;
+  network = controller.networks."000001";
+  manifest = pkgs.writeText "slk-net-members.json" (builtins.toJSON {
+    id = lib.findSingle (lib.hasSuffix "000001")
+      (throw "SLK-NET must be joined by the controller host")
+      (throw "Ambiguous SLK-NET network ID")
+      config.services.zerotierone.joinNetworks;
+    inherit (network) name;
+    members = lib.filterAttrs (_: member: member.authorized) network.members;
+  });
+  memberCheck = pkgs.writeShellApplication {
+    name = "zerotier-controller-check";
+    inheritPath = false;
+    runtimeInputs = [ config.services.zerotierone.package pkgs.jq ];
+    text = ''
+      set -- ${toString controller.port} ${manifest}
+    '' + builtins.readFile ./check-members.sh;
+  };
   ztHosts = lib.filterAttrs (_n: v: v.features.zerotier.nodeId != null) configLib.hosts;
   ztMembers = lib.mapAttrs'
     (
@@ -53,6 +72,9 @@ let
 in
 {
   imports = [ ./upstreamable.nix ];
+
+  environment.systemPackages = [ memberCheck ];
+  deployment.healthChecks.zerotierMemberCheck = memberCheck;
 
   services.zerotierone.controller = {
     enable = true;

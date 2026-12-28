@@ -73,6 +73,7 @@ jobs:
             .#checks.x86_64-linux.monitoring-rules \
             .#checks.x86_64-linux.monitoring-ingress \
             .#checks.x86_64-linux.loki-net-ibgp-export \
+            .#checks.x86_64-linux.zerotier-controller-members \
             .#checks.x86_64-linux.deployment-rollout \
             .#checks.x86_64-linux.deployment-ssh-identities \
             .#checks.x86_64-linux.deployment-ssh-resilience \

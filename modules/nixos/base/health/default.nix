@@ -58,7 +58,11 @@ let
         exit 2
       fi
 
-      export DEPLOYMENT_HEALTH_ACTION="$action"
+      ${lib.optionalString (checks.zerotierMemberCheck != null) ''
+        if [[ "$action" == zerotier-status ]]; then
+          timeout -k 2s 15s runuser -u zerotierone-controller -- ${lib.getExe checks.zerotierMemberCheck}
+        fi
+      ''}export DEPLOYMENT_HEALTH_ACTION="$action"
       export DEPLOYMENT_HEALTH_SINCE_MINUTES="$since_minutes"
       # shellcheck disable=SC2016
       exec nu --no-config-file -c 'use ${utilsNu} *; deployment-health-root $env.DEPLOYMENT_HEALTH_ACTION --since-minutes ($env.DEPLOYMENT_HEALTH_SINCE_MINUTES | into int)'
@@ -73,6 +77,12 @@ let
 in
 {
   options.deployment.healthChecks = {
+    zerotierMemberCheck = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = "Read-only controller membership check included in the fixed zerotier-status probe.";
+    };
+
     requiredUnits = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];

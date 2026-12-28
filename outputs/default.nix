@@ -429,6 +429,14 @@ in
             touch $out
           '';
 
+      zerotier-controller-members = pkgs.runCommand "zerotier-controller-members"
+        { nativeBuildInputs = [ pkgs.jq pkgs.shellcheck ]; }
+        ''
+          shellcheck -s bash ${../tests/zerotier-controller-members.sh}
+          bash ${../tests/zerotier-controller-members.sh} ${../modules/nixos/server/zerotierone-controller/check-members.sh}
+          touch $out
+        '';
+
       deployment-rollout = pkgs.runCommand "deployment-rollout"
         {
           nativeBuildInputs = [ pkgs.nushell ];

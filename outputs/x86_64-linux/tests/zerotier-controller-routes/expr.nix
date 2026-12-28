@@ -17,6 +17,11 @@ let
   hasTarget = target: lib.any (route: route.target == target) routes;
 in
 {
+  controllerCheckOnlyOnOVH = lib.all
+    (name:
+      let check = outputs.nixosConfigurations.${name}.config.deployment.healthChecks.zerotierMemberCheck;
+      in (check != null) == (name == "OVH-CA-EAST-BHS"))
+    (builtins.attrNames outputs.nixosConfigurations);
   defaultIPv4Absent = !hasTarget "0.0.0.0/0";
   defaultIPv6Absent = !hasTarget "::/0";
   serverMemberPresent =

@@ -163,6 +163,24 @@ deploy-health *hosts:
   use {{utils_nu}} *;
   deployment-health {{hosts}}
 
+# Compare active SLK-NET authorizations with the controller's deployed manifest
+[linux]
+[group('deployment')]
+zerotier-members:
+  #!/usr/bin/env nu
+  source {{utils_nu}}
+  let host = (deployment-inventory | where name == "OVH-CA-EAST-BHS" | first)
+  let helper = (ssh-command $host "readlink -f /run/current-system/sw/bin/deployment-health-root")
+  let path = ($helper.stdout | str trim)
+  if $helper.exit_code != 0 or $path !~ '^/nix/store/[a-z0-9]+-deployment-health-root/bin/deployment-health-root$' {
+    error make {msg: $"Cannot locate the controller health probe. ($helper.stderr)"}
+  }
+  let result = (root-health-command $host $path "zerotier-status" 15)
+  if $result.exit_code != 0 or $result.stdout !~ 'ZeroTier controller verified [0-9]+ authorized members' {
+    error make {msg: $"Controller membership check failed or unavailable. ($result.stderr)"}
+  }
+  print ($result.stdout | str trim)
+
 # Preview reboot requirements without applying changes (all nodes or selected names)
 [linux]
 [group('deployment')]

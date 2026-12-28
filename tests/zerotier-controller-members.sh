@@ -41,6 +41,10 @@ check() {
     cat log >&2
     exit 1
   fi
+  if [[ $2 == fail ]] && grep -q 'controller verified' log; then
+    echo "Failure also reported success for $1" >&2
+    exit 1
+  fi
 }
 
 check '.["1111111111"].ipAssignments |= reverse' pass "verified 1 authorized"
@@ -50,3 +54,4 @@ check 'map_values(.authorized |= not)' fail "extra=1, missing=1"
 check '.["1111111111"].ipAssignments[1] = "fd00::12"' fail "changed=1"
 check '.["1111111111"].activeBridge = true' fail "changed=1"
 check '.["2222222222"].id = "1111111111"' fail "Invalid controller member record"
+check '.["1111111111"].nwid = "1234567890000002"' fail "Invalid controller member record"

@@ -18,13 +18,18 @@ ids=$(controller_get /member | jq -er '
   if type == "object" and all(keys[]; test("^[a-f0-9]{10}$"))
   then keys[] else error("Invalid controller member list") end
 ')
-while IFS= read -r id; do
-  controller_get "/member/$id" | jq -ce --arg id "$id" --arg network "$network" '
-    if .id == $id and .nwid == $network and (.authorized | type) == "boolean"
-    then {id, authorized, name, ipAssignments, noAutoAssignIps, activeBridge}
-    else error("Invalid controller member record") end
-  '
-done <<< "$ids" | jq -esr --slurpfile manifest "$manifest" '
+# Finish every read before comparing. A failed final GET can otherwise leave
+# a partial stream that happens to contain all expected authorized IDs.
+records=$(
+  while IFS= read -r id; do
+    controller_get "/member/$id" | jq -ce --arg id "$id" --arg network "$network" '
+      if .id == $id and .nwid == $network and (.authorized | type) == "boolean"
+      then {id, authorized, name, ipAssignments, noAutoAssignIps, activeBridge}
+      else error("Invalid controller member record") end
+    ' || exit 1
+  done <<< "$ids"
+)
+jq -esr --slurpfile manifest "$manifest" '
   def assignment: {name, activeBridge, noAutoAssignIps, ipAssignments: (.ipAssignments | sort)};
   $manifest[0].members as $want |
   (map(select(.authorized)) | INDEX(.id)) as $live |
@@ -37,4 +42,4 @@ done <<< "$ids" | jq -esr --slurpfile manifest "$manifest" '
   else
     "ZeroTier controller verified \($live | length) authorized members"
   end
-'
+' <<< "$records"
